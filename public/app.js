@@ -158,9 +158,13 @@ function renderPlan() {
     return el('li', {}, button)
   }))
   $('#today-count').textContent = done === planned.length ? 'All done!' : `${done} of ${planned.length} done`
-  $('#today').hidden = !planned.length
-  $('#no-plan').hidden = planned.length > 0 || !exercises.some((e) => !e.hidden_at)
+  // Only today's plan can be worked on, so it's out of the way while logging for another day.
+  const otherDay = dateInput.value && dateInput.value !== today()
+  $('#today').hidden = otherDay || !planned.length
+  $('#no-plan').hidden = otherDay || planned.length > 0 || !exercises.some((e) => !e.hidden_at)
 }
+
+dateInput.addEventListener('change', renderPlan)
 
 // Catch up after midnight, or on sets logged elsewhere, such as by an agent.
 document.addEventListener('visibilitychange', () => {
