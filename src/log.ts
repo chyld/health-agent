@@ -1,5 +1,6 @@
 // Logging rules shared by the web API and the MCP server.
 import { transaction, type DB } from './db.ts'
+import type { Tag } from './tags.ts'
 
 export type Kind = 'weight_reps' | 'reps' | 'duration' | 'distance_duration'
 export type SetFields = { reps?: number; weight_lb?: number; duration_seconds?: number; distance_miles?: number }
@@ -61,10 +62,11 @@ export function listSets(db: DB, userId: number, { exerciseId = null, before, li
 }
 
 /** Dates compare correctly with both kinds of performed_at, since each starts with a date. */
+export type CalendarSet = { performed_at: string; created_at: string; exercise_id: number; exercise: string; tag: Tag | null }
 export const listCalendar = (db: DB, userId: number, from: string, before: string) => db.prepare(`
   SELECT performed_at, created_at, exercise_id, exercises.name AS exercise, tag FROM sets JOIN exercises ON exercises.id = exercise_id
   WHERE user_id = ? AND performed_at >= ? AND performed_at < ? ORDER BY performed_at, sets.id
-`).all(userId, from, before)
+`).all(userId, from, before) as CalendarSet[]
 
 /**
  * Logs sets of one exercise, all or none. loggedBy is the agent's name, or null for the user.
@@ -141,8 +143,10 @@ export function logDay(db: DB, userId: number, date: string, values: DayFields):
 
 export type Note = { date: string; text: string }
 
-export const listNotes = (db: DB, userId: number) =>
-  db.prepare('SELECT date, text FROM notes WHERE user_id = ? ORDER BY date DESC').all(userId) as Note[]
+export const MAX_NOTE = 5000
+
+export const listNotes = (db: DB, userId: number, limit = -1) =>
+  db.prepare('SELECT date, text FROM notes WHERE user_id = ? ORDER BY date DESC LIMIT ?').all(userId, limit) as Note[]
 
 /** Saves the note for a day, replacing any it had. Blank text removes it. */
 export function saveNote(db: DB, userId: number, date: string, text: string): Note {
@@ -155,4 +159,16 @@ export function saveNote(db: DB, userId: number, date: string, text: string): No
     db.prepare('DELETE FROM notes WHERE user_id = ? AND date = ?').run(userId, date)
   }
   return note
+}
+
+/** Adds to the note for a day, keeping what's there. Adding the same text again changes nothing, in case a call is retried. */
+export function addToNote(db: DB, userId: number, date: string, text: string): Note {
+  checkDate(date)
+  const added = text.trim()
+  if (!added) throw new LogError(400, 'The note is empty')
+  const current = (db.prepare('SELECT text FROM notes WHERE user_id = ? AND date = ?').get(userId, date) as Note | undefined)?.text
+  if (current && `\n${current}\n`.includes(`\n${added}\n`)) return { date, text: current }
+  const combined = current ? `${current}\n${added}` : added
+  if (combined.length > MAX_NOTE) throw new LogError(400, `A day's note can have ${MAX_NOTE} characters at most, and this would make ${combined.length}`)
+  return saveNote(db, userId, date, combined)
 }

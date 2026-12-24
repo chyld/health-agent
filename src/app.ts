@@ -7,7 +7,7 @@ import type { Readable } from 'node:stream'
 import { addAgent, agentNamePattern, agentNameRule, listAgents } from './agents.ts'
 import { login, logout, SESSION_DAYS, sessionUser, type User } from './auth.ts'
 import { isUniqueViolation, type DB } from './db.ts'
-import { daySchema, fieldsFor, listCalendar, listDays, listNotes, listSets, logDay, logSets, saveNote, setSchema, type DayFields, type Kind, type SetFields } from './log.ts'
+import { daySchema, fieldsFor, listCalendar, listDays, listNotes, listSets, logDay, logSets, MAX_NOTE, saveNote, setSchema, type DayFields, type Kind, type SetFields } from './log.ts'
 import { registerMcp } from './mcp.ts'
 import { MAX_MEDIA_BYTES, mediaTypes, removeMedia, saveMedia, TooLargeError } from './media.ts'
 import { getPlan, listPlans, savePlan } from './plan.ts'
@@ -263,7 +263,7 @@ export async function buildApp(db: DB, options: { mediaDir: string; logger?: boo
 
     api.get('/notes', async (req) => listNotes(db, req.user.id))
 
-    api.put<{ Params: { date: string }; Body: { text: string } }>('/notes/:date', body(['text'], { text: { type: 'string', maxLength: 5000 } }),
+    api.put<{ Params: { date: string }; Body: { text: string } }>('/notes/:date', body(['text'], { text: { type: 'string', maxLength: MAX_NOTE } }),
       async (req) => saveNote(db, req.user.id, req.params.date, req.body.text))
 
     // Newest first, by when they were done. Pass ?before=<id of the last set you have> for the next page,

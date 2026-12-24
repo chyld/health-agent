@@ -10,7 +10,7 @@ let month = firstOfMonth(new Date())
 
 const dot = (tag) => el('span', { className: `dot ${tag ? `tag-${tag.color}` : ''}` })
 
-/** Whether every exercise in the plan for that day was logged, on the day itself. */
+/** Whether every exercise in the plan for that day was logged, on the day itself. Agents get the same rule from src/plan.ts. */
 function planCompleted(date, sets, plans, exercises) {
   const plan = plans.find((p) => p.from_date <= isoDate(date)) // newest first
   // Hidden exercises can't be logged, so they don't count from the day they were hidden.

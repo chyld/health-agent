@@ -18,6 +18,19 @@ db.exec(`
     (3, 'c', 1, 'Old Lift', 'reps', '2026-01-01'), (4, 'd', 2, 'Bob Curl', 'reps', NULL);
 `)
 
+// For the calendar: plans, sets logged at a time, and one added later.
+db.exec(`
+  INSERT INTO users (id, username, password_hash, created_at) VALUES (3, 'cat', '', '');
+  INSERT INTO exercises (id, public_id, user_id, name, kind, tag, hidden_at) VALUES (10, 'x', 3, 'Run', 'reps', 'Cardio', NULL),
+    (11, 'y', 3, 'Row', 'reps', 'Cardio', NULL), (12, 'z', 3, 'Gone', 'reps', NULL, '2026-11-01T12:00:00.000Z');
+  INSERT INTO plans VALUES (3, '2026-11-02', '[11,10,12]'), (3, '2026-11-04', '[10]');
+  INSERT INTO notes VALUES (3, '2026-11-05', 'Rest');
+  INSERT INTO sets (exercise_id, reps, performed_at, created_at) VALUES
+    (10, 1, '2026-11-01T15:00:00.000Z', '2026-11-01T15:00:00.000Z'), (11, 1, '2026-11-02T15:00:00.000Z', '2026-11-02T15:00:00.000Z'),
+    (10, 1, '2026-11-02T16:00:00.000Z', '2026-11-02T16:00:00.000Z'), (10, 1, '2026-11-03T03:00:00.000Z', '2026-11-03T03:00:00.000Z'),
+    (11, 1, '2026-11-03T15:00:00.000Z', '2026-11-03T15:00:00.000Z'), (10, 1, '2026-11-03', '2026-11-06T15:00:00.000Z');
+`)
+
 async function connect(token: string, mode: 'auto' | 'legacy' = 'auto') {
   const client = new Client({ name: 'test', version: '1' }, { versionNegotiation: { mode } })
   await client.connect(new StreamableHTTPClientTransport(new URL(url), { requestInit: { headers: { Authorization: `Bearer ${token}` } } }))
@@ -31,7 +44,7 @@ async function connect(token: string, mode: 'auto' | 'legacy' = 'auto') {
 }
 
 const grok = addAgent(db, 1, 'grok')
-const count = () => db.prepare('SELECT count(*) AS n FROM sets').get()!.n
+const count = () => db.prepare('SELECT count(*) AS n FROM sets WHERE exercise_id < 10').get()!.n
 
 test('needs a valid token', async () => {
   for (const headers of [{}, { authorization: 'Bearer nope' }, { authorization: grok }] as Record<string, string>[]) {
@@ -49,7 +62,8 @@ for (const mode of ['auto', 'legacy'] as const) {
     assert.match(client.getInstructions()!, /ann's personal exercise log/)
     const { tools } = await client.listTools()
     assert.deepEqual(tools.map((t) => [t.name, t.annotations?.readOnlyHint]), [['list_exercises', true], ['log_sets', false],
-      ['log_day', false], ['recent_sets', true], ['recent_days', true]])
+      ['log_day', false], ['log_note', false], ['recent_sets', true], ['recent_days', true], ['recent_notes', true],
+      ['list_plans', true], ['list_tags', true], ['calendar', true]])
   })
 }
 
@@ -61,7 +75,7 @@ test('logs sets for its own user only', async () => {
   const sets = [{ weight_lb: 135, reps: 8 }, { weight_lb: 135, reps: 7 }]
   const { ok } = await call('log_sets', { exercise: 'goblet squat', sets })
   assert.deepEqual(ok.saved.map(({ performed_at, ...s }: any) => s), sets.map((s) => ({ exercise: 'Goblet Squat', ...s })))
-  assert.deepEqual(db.prepare('SELECT DISTINCT logged_by FROM sets').all().map((r) => r.logged_by), ['grok'])
+  assert.deepEqual(db.prepare('SELECT DISTINCT logged_by FROM sets WHERE exercise_id < 10').all().map((r) => r.logged_by), ['grok'])
   assert.deepEqual((await call('recent_sets', { limit: 1 })).ok.map((s: any) => s.reps), [7])
 
   for (const [args, message] of [
@@ -102,6 +116,38 @@ test('logs a day once', async () => {
   assert.ok((await call('log_day', { date: '2026-12-01', calories_in: 2000 })).ok)
   assert.match((await call('log_day', { date: '2999-01-01', weight_lb: 1 })).error!, /future/)
   assert.deepEqual((await call('recent_days')).ok, [{ date: '2026-12-01', weight_lb: 180.5, calories_in: 2000, calories_out: null }])
+})
+
+test('adds to notes without replacing them', async () => {
+  const { call } = await connect(grok)
+  db.exec("INSERT INTO notes VALUES (1, '2026-12-01', 'Slept badly'), (2, '2026-12-01', 'Private')")
+  const both = { date: '2026-12-01', text: 'Slept badly\nKnee sore' }
+  assert.deepEqual((await call('log_note', { date: '2026-12-01', text: ' Knee sore ' })).ok.saved, both)
+  assert.deepEqual((await call('log_note', { date: '2026-12-01', text: 'Knee sore' })).ok.saved, both, 'a retry adds nothing')
+  assert.match((await call('log_note', { date: '2026-12-01', text: 'x'.repeat(4990) })).error!, /5000 characters/)
+  assert.match((await call('log_note', { date: '2026-12-01', text: '  ' })).error!, /empty/)
+  assert.match((await call('log_note', { date: '2999-01-01', text: 'x' })).error!, /future/)
+  assert.deepEqual((await call('recent_notes')).ok, [both])
+})
+
+test('shows plans, tags and the calendar', async () => {
+  const token = addAgent(db, 3, 'grok')
+  const { call } = await connect(token)
+  assert.deepEqual((await call('list_plans')).ok, [{ from_date: '2026-11-04', current: true, exercises: ['Run'] },
+    { from_date: '2026-11-02', current: false, exercises: ['Row', 'Run', 'Gone (hidden)'] }])
+  const byTag = Object.fromEntries((await call('list_tags')).ok.map((t: any) => [t.tag, t.exercises]))
+  assert.deepEqual([byTag.Cardio, byTag.Strength, byTag.null], [['Row', 'Run'], [], []])
+
+  const run = (sets: number) => ({ exercise: 'Run', tag: 'Cardio', sets })
+  const row = { exercise: 'Row', tag: 'Cardio', sets: 1 }
+  assert.deepEqual((await call('calendar', { month: '2026-11', timezone: 'America/New_York' })).ok, [
+    { date: '2026-11-01', exercises: [run(1)], plan_completed: false, note: null }, // before the first plan
+    { date: '2026-11-02', exercises: [row, run(2)], plan_completed: true, note: null }, // 03:00 UTC is still the day before
+    { date: '2026-11-03', exercises: [run(1), row], plan_completed: false, note: null }, // Run was added later
+    { date: '2026-11-05', exercises: [], plan_completed: false, note: 'Rest' },
+  ])
+  assert.match((await call('calendar', { month: '2026-13', timezone: 'UTC' })).error!, /month/)
+  assert.match((await call('calendar', { month: '2026-11', timezone: 'Mars/Base' })).error!, /Unknown timezone/)
 })
 
 test('removing an agent stops it', async () => {

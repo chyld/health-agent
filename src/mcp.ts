@@ -4,16 +4,17 @@ import { createMcpHandler, fromJsonSchema, McpServer } from '@modelcontextprotoc
 import type { FastifyInstance } from 'fastify'
 import { findAgent, type Agent } from './agents.ts'
 import type { DB } from './db.ts'
-import { daySchema, fieldsFor, listDays, listSets, LogError, logDay, logSets, setSchema, type DayFields, type Kind, type LoggedSet, type SetFields } from './log.ts'
-import type { Tag } from './tags.ts'
+import { addToNote, daySchema, fieldsFor, listDays, listNotes, listSets, LogError, logDay, logSets, MAX_NOTE, setSchema, type DayFields, type Kind, type LoggedSet, type SetFields } from './log.ts'
+import { calendarMonth, listPlans } from './plan.ts'
+import { tags, type Tag } from './tags.ts'
 
 const REPEAT_WINDOW_MS = 5 * 60_000
 
 const instructions = (username: string) => `
-This is ${username}'s personal exercise log. Use it when they tell you about a workout, their body weight or
-their calories, or ask about past ones.
+This is ${username}'s personal exercise log. Use it when they tell you about a workout, their body weight,
+their calories or a note for a day, or ask about past ones, their plan or their calendar.
 
-Saved entries are permanent. Nobody can edit or delete them, so:
+Saved sets and daily values are permanent. Nobody can edit or delete them, so:
 - Never guess. If a number, a unit, the exercise or the day is missing or unclear, ask before saving.
 - If what they said is complete and clear, save it without asking again.
 - Afterwards, tell them exactly what was saved, using the tool's result.
@@ -23,6 +24,11 @@ with its exact name. "Three sets of 8 at 135" is three separate sets. You can't 
 matches, say so and ask them to add it in the app.
 
 Sets are recorded as done now. If they describe a workout from another day, send its date.
+
+Their daily plan is the exercises they want to do every day. It's completed by logging at least one set of each
+on the day itself: sets added later don't count. They can only change the plan, tags and exercises in the app.
+
+Each day has one note. You can add to it, but not change or remove what's there. They can do that in the app.
 
 Units are pounds, miles and seconds. Convert from others, such as kilograms, and mention that you did.
 `.trim()
@@ -114,6 +120,13 @@ function buildServer(db: DB, agent: Agent, log: FastifyInstance['log']): McpServ
       calories_out: { ...daySchema.calories_out, description: 'Calories burned' },
     }, ['date']), false, ({ date, ...values }) => ({ saved: logDay(db, userId, date, values) }))
 
+  tool<{ date: string; text: string }>('log_note',
+    "Adds to the note for a day, on a new line if it already has one. The result is the day's whole note.",
+    object({
+      date: { type: 'string', description: "YYYY-MM-DD in the user's own timezone. Ask if you don't know today's date there." },
+      text: { type: 'string', minLength: 1, maxLength: MAX_NOTE, description: "The note, in the user's own words" },
+    }, ['date', 'text']), false, ({ date, text }) => ({ saved: addToNote(db, userId, date, text) }))
+
   tool<{ exercise?: string; limit?: number }>('recent_sets', 'Lists logged sets, newest first. Times are in UTC. Sets logged for another day have only a date.',
     object({ exercise: { ...exerciseName, description: 'Only this exercise. Exact name from list_exercises.' }, limit: limit(30) }), true,
     ({ exercise, limit = 30 }) =>
@@ -121,6 +134,29 @@ function buildServer(db: DB, agent: Agent, log: FastifyInstance['log']): McpServ
 
   tool<{ limit?: number }>('recent_days', 'Lists daily body weight and calories, newest first.',
     object({ limit: limit(14) }), true, ({ limit = 14 }) => listDays(db, userId, limit))
+
+  tool<{ limit?: number }>('recent_notes', 'Lists the notes for each day, newest first.',
+    object({ limit: limit(14) }), true, ({ limit = 14 }) => listNotes(db, userId, limit))
+
+  tool('list_plans', 'Lists the daily plans, newest first. The first is the current one. Each applied from its date until the next one.',
+    object({}), true, () => {
+      const names = new Map(db.prepare('SELECT id, name, hidden_at FROM exercises WHERE user_id = ?').all(userId)
+        .map((e) => [e.id, e.hidden_at ? `${e.name} (hidden)` : e.name]))
+      return listPlans(db, userId).map(({ from_date, exercise_ids }, i) =>
+        ({ from_date, current: i === 0, exercises: exercise_ids.map((id) => names.get(id)) }))
+    })
+
+  tool('list_tags', 'Lists the tags and the exercises with each one. An exercise has one tag at most.', object({}), true, () => {
+    const all = exercises()
+    return [...tags, null].map((tag) => ({ tag, exercises: all.filter((e) => e.tag === tag).map((e) => e.name) }))
+  })
+
+  tool<{ month: string; timezone: string }>('calendar',
+    "Shows a month by day: how many sets of each exercise, whether that day's plan was completed, and its note. Days with no sets or note are left out.",
+    object({
+      month: { type: 'string', description: 'YYYY-MM' },
+      timezone: { type: 'string', description: "The user's timezone, like America/New_York. Ask if you don't know it." },
+    }, ['month', 'timezone']), true, ({ month, timezone }) => calendarMonth(db, userId, month, timezone))
 
   return server
 }
