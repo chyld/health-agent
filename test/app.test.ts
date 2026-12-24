@@ -161,6 +161,22 @@ test('logged sets cannot be deleted', async () => {
   assert.deepEqual((await ann('GET', '/sets')).body.sets.map((s: any) => s.id), [set.id])
 })
 
+test('sets can be logged for another day', async () => {
+  const { as } = await setup()
+  const ann = await as('ann')
+  const { id } = (await ann('POST', '/exercises', { name: 'Squat', kind: 'reps' })).body
+  const post = (reps: number, date?: string) => ann('POST', '/sets', { exercise_id: id, reps, date })
+  assert.match((await post(1)).body.performed_at, /T/)
+  assert.equal((await post(2, '2026-01-05')).body.performed_at, '2026-01-05')
+  await post(3, '2026-01-02')
+  await post(4, '2026-01-05')
+  const { sets } = (await ann('GET', '/sets')).body
+  assert.deepEqual(sets.map((s: any) => s.reps), [1, 4, 2, 3])
+  // Pages follow the day, not the order they were logged in.
+  assert.deepEqual((await ann('GET', `/sets?before=${sets[1].id}`)).body.sets.map((s: any) => s.reps), [2, 3])
+  for (const date of ['2999-01-01', '2026-02-30', 'yesterday', '']) assert.equal((await post(1, date)).status, 400, date)
+})
+
 test('history is paged, newest first', async () => {
   const { db, as } = await setup()
   const ann = await as('ann')

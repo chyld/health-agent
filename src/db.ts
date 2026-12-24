@@ -110,6 +110,12 @@ const migrations: (string | ((db: DB) => void))[] = [
   `,
   // Kept so the profile page can always show it. NULL for agents created before this.
   'ALTER TABLE agents ADD COLUMN token TEXT',
+  // performed_at can now be just a date, like 2026-01-31, for sets logged for another day.
+  // created_at is always when the set was saved.
+  `
+  ALTER TABLE sets ADD COLUMN created_at TEXT;
+  UPDATE sets SET created_at = performed_at;
+  `,
 ]
 
 export function openDb(path: string): DB {

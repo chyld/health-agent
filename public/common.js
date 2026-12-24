@@ -15,6 +15,12 @@ export function el(tag, props = {}, ...children) {
   return node
 }
 
+// Local date, since toISOString would give tomorrow's date in the evening.
+export function today() {
+  const now = new Date()
+  return [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((n) => String(n).padStart(2, '0')).join('-')
+}
+
 /** Sends body as JSON, or as is if it's a File. */
 export async function api(method, path, body) {
   const isFile = body instanceof File

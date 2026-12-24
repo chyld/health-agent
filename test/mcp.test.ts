@@ -86,6 +86,12 @@ test('a retried call is not saved twice', async () => {
   assert.ok((await call('log_sets', { ...args, repeat: true })).ok)
   assert.ok((await call('log_sets', { ...args, sets: [{ reps: 9 }] })).ok)
   assert.equal(count(), before + 5)
+
+  const earlier = { ...args, date: '2026-12-01' }
+  assert.deepEqual((await call('log_sets', earlier)).ok.saved.map((s: any) => s.performed_at), ['2026-12-01', '2026-12-01'])
+  assert.match((await call('log_sets', earlier)).error!, /nothing was saved/)
+  assert.ok((await call('log_sets', { ...args, date: '2026-12-02' })).ok, 'the same sets on another day are not a repeat')
+  assert.equal(count(), before + 9)
 })
 
 test('logs a day once', async () => {

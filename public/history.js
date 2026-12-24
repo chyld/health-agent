@@ -17,34 +17,48 @@ function describe(set) {
   return `${set.weight_lb} lb × ${set.reps}`
 }
 
+// Sets logged for another day have only a date, with no time.
+const hasTime = (set) => set.performed_at.includes('T')
+
+/** When a set was done, in local time. Without the added time, a plain date would be read as UTC. */
+export const dayOf = (set) => new Date(hasTime(set) ? set.performed_at : `${set.performed_at}T00:00`)
+
+/** Newest day first, then newest set first, with sets that have no time last. */
+const newestFirst = (a, b) => new Date(dayOf(b)).setHours(0, 0, 0, 0) - new Date(dayOf(a)).setHours(0, 0, 0, 0) ||
+  hasTime(b) - hasTime(a) || dayOf(b) - dayOf(a) || b.id - a.id
+
 /** Without an exerciseId, shows every exercise's sets and names each one. */
 export function createHistory({ exerciseId, onChange = () => {} } = {}) {
   const errorBox = $('#history-error')
   const sets = []
   let more = false
+  let last // id of the last set loaded, where the next page starts
 
   async function load() {
     const query = new URLSearchParams()
     if (exerciseId) query.set('exercise_id', exerciseId)
-    if (sets.length) query.set('before', sets.at(-1).id)
+    if (last) query.set('before', last)
     const page = await api('GET', `/sets?${query}`)
-    sets.push(...page.sets)
+    // A set added here for an older day can turn up again in a later page.
+    sets.push(...page.sets.filter((set) => !sets.some((s) => s.id === set.id)))
+    last = page.sets.at(-1)?.id ?? last
     more = page.more
     render()
   }
 
   function add(set) {
-    sets.unshift(set)
+    sets.push(set)
     render()
-    $('#history li').classList.add('new')
+    $(`#set-${set.id}`).classList.add('new')
   }
 
   function render() {
     const history = $('#history')
     history.replaceChildren()
+    sets.sort(newestFirst)
     let day, list
     for (const set of sets) {
-      const date = new Date(set.performed_at)
+      const date = dayOf(set)
       if (date.toDateString() !== day) {
         day = date.toDateString()
         list = el('ul')
@@ -60,11 +74,11 @@ export function createHistory({ exerciseId, onChange = () => {} } = {}) {
   }
 
   function row(set, date) {
-    const time = date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
-    const when = set.logged_by ? `${time} via ${set.logged_by}` : time
+    const time = hasTime(set) ? date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : ''
+    const when = [time, set.logged_by && `via ${set.logged_by}`].filter(Boolean).join(' ')
     const label = exerciseId ? [when]
       : [el('a', { href: exercisePath(set.exercise, set.exercise_public_id) }, set.exercise), el('small', {}, when)]
-    return el('li', {}, el('span', { className: 'name' }, ...label),
+    return el('li', { id: `set-${set.id}` }, el('span', { className: 'name' }, ...label),
       el('span', { className: 'value' }, describe(set)))
   }
 

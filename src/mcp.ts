@@ -21,8 +21,7 @@ To log a workout: call list_exercises, match what they said to one of those exer
 with its exact name. "Three sets of 8 at 135" is three separate sets. You can't create exercises. If nothing
 matches, say so and ask them to add it in the app.
 
-Sets are recorded at the time you save them. If they describe a workout from another day, tell them it would
-be logged as now, and only save it if they still want that.
+Sets are recorded as done now. If they describe a workout from another day, send its date.
 
 Units are pounds, miles and seconds. Convert from others, such as kilograms, and mention that you did.
 `.trim()
@@ -72,10 +71,12 @@ function buildServer(db: DB, agent: Agent, log: FastifyInstance['log']): McpServ
   }
 
   /** Whether this agent just logged these same sets, as when a call is retried after a timeout. */
-  function isRepeat(exerciseId: number, sets: SetFields[]) {
-    const last = listSets(db, userId, { exerciseId, limit: sets.length }).reverse()
+  function isRepeat(exerciseId: number, sets: SetFields[], date?: string) {
+    const last = (db.prepare('SELECT * FROM sets WHERE exercise_id = ? ORDER BY id DESC LIMIT ?')
+      .all(exerciseId, sets.length) as (LoggedSet & { created_at: string })[]).reverse()
     const since = new Date(Date.now() - REPEAT_WINDOW_MS).toISOString()
-    return last.length === sets.length && last.every((s, i) => s.logged_by === agent.name && s.performed_at >= since &&
+    return last.length === sets.length && last.every((s, i) => s.logged_by === agent.name && s.created_at >= since &&
+      s.performed_at === (date ?? s.created_at) &&
       (Object.keys(setSchema) as (keyof SetFields)[]).every((f) => (s[f] || 0) === (sets[i][f] ?? 0)))
   }
 
@@ -84,8 +85,8 @@ function buildServer(db: DB, agent: Agent, log: FastifyInstance['log']): McpServ
       name, description, tags: JSON.parse(tags), required_fields: fieldsFor[kind].required, optional_fields: fieldsFor[kind].optional,
     })))
 
-  tool<{ exercise: string; sets: SetFields[]; repeat?: boolean }>('log_sets',
-    'Permanently saves one or more sets of one exercise, recorded as done now. Saves all of them or none.',
+  tool<{ exercise: string; sets: SetFields[]; date?: string; repeat?: boolean }>('log_sets',
+    'Permanently saves one or more sets of one exercise, recorded as done now unless you send a date. Saves all of them or none.',
     object({
       exercise: exerciseName,
       sets: {
@@ -95,14 +96,15 @@ function buildServer(db: DB, agent: Agent, log: FastifyInstance['log']): McpServ
           weight_lb: { ...setSchema.weight_lb, description: 'Pounds. For bodyweight exercises, only the added weight.' },
         }),
       },
+      date: { type: 'string', description: "YYYY-MM-DD in the user's own timezone. Only for sets done on another day: leave it out for today." },
       repeat: { type: 'boolean', description: 'Only set to true to log the same sets again after being told they were just saved' },
-    }, ['exercise', 'sets']), false, ({ exercise, sets, repeat }) => {
+    }, ['exercise', 'sets']), false, ({ exercise, sets, date, repeat }) => {
       const { id } = findExercise(exercise)
-      if (!repeat && isRepeat(id, sets)) {
+      if (!repeat && isRepeat(id, sets, date)) {
         throw new LogError(409, 'You saved these same sets in the last 5 minutes, so nothing was saved now. ' +
           'If the user really did them again, call this again with repeat: true.')
       }
-      return { saved: logSets(db, userId, id, sets, agent.name).map(describeSet) }
+      return { saved: logSets(db, userId, id, sets, { date, loggedBy: agent.name }).map(describeSet) }
     })
 
   tool<{ date: string } & DayFields>('log_day',
@@ -114,7 +116,7 @@ function buildServer(db: DB, agent: Agent, log: FastifyInstance['log']): McpServ
       calories_out: { ...daySchema.calories_out, description: 'Calories burned' },
     }, ['date']), false, ({ date, ...values }) => ({ saved: logDay(db, userId, date, values) }))
 
-  tool<{ exercise?: string; limit?: number }>('recent_sets', 'Lists logged sets, newest first. Times are in UTC.',
+  tool<{ exercise?: string; limit?: number }>('recent_sets', 'Lists logged sets, newest first. Times are in UTC. Sets logged for another day have only a date.',
     object({ exercise: { ...exerciseName, description: 'Only this exercise. Exact name from list_exercises.' }, limit: limit(30) }), true,
     ({ exercise, limit = 30 }) =>
       listSets(db, userId, { exerciseId: exercise === undefined ? null : findExercise(exercise).id, limit }).map(describeSet))

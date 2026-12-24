@@ -1,16 +1,10 @@
-import { $, api, el, onSubmit } from './common.js'
+import { $, api, el, onSubmit, today } from './common.js'
 import './topbar.js'
 
 const FIELDS = ['weight_lb', 'calories_in', 'calories_out']
 const form = $('#day-form')
 const { date } = form.elements
 let days = []
-
-// Local date, since toISOString would give tomorrow's date in the evening.
-function today() {
-  const now = new Date()
-  return [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((n) => String(n).padStart(2, '0')).join('-')
-}
 
 const findDay = () => days.find((d) => d.date === date.value)
 

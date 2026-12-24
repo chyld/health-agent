@@ -302,7 +302,7 @@ export async function buildApp(db: DB, options: { mediaDir: string; logger?: boo
     api.patch<{ Params: { date: string }; Body: DayFields }>('/days/:date', body([], daySchema),
       async (req) => logDay(db, req.user.id, req.params.date, req.body))
 
-    // Newest first. Pass ?before=<id of the last set you have> for the next page,
+    // Newest first, by when they were done. Pass ?before=<id of the last set you have> for the next page,
     // and ?exercise_id= for just one exercise.
     api.get<{ Querystring: { before?: string; exercise_id?: string } }>('/sets', async (req) => {
       const before = Number(req.query.before) || undefined
@@ -311,10 +311,11 @@ export async function buildApp(db: DB, options: { mediaDir: string; logger?: boo
       return { sets: rows.slice(0, PAGE_SIZE), more: rows.length > PAGE_SIZE }
     })
 
-    api.post<{ Body: SetFields & { exercise_id: number } }>('/sets',
-      body(['exercise_id'], { exercise_id: { type: 'integer' }, ...setSchema }), async (req, reply) => {
-        const { exercise_id, ...fields } = req.body
-        return reply.code(201).send(logSets(db, req.user.id, exercise_id, [fields])[0])
+    // Send a date only for sets done on another day.
+    api.post<{ Body: SetFields & { exercise_id: number; date?: string } }>('/sets',
+      body(['exercise_id'], { exercise_id: { type: 'integer' }, date: { type: 'string' }, ...setSchema }), async (req, reply) => {
+        const { exercise_id, date, ...fields } = req.body
+        return reply.code(201).send(logSets(db, req.user.id, exercise_id, [fields], { date })[0])
       })
   }, { prefix: '/api' })
 

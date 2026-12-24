@@ -4,6 +4,7 @@ import { transaction, type DB } from './db.ts'
 export type Kind = 'weight_reps' | 'reps' | 'duration' | 'distance_duration'
 export type SetFields = { reps?: number; weight_lb?: number; duration_seconds?: number; distance_miles?: number }
 export type DayFields = { weight_lb?: number; calories_in?: number; calories_out?: number }
+/** performed_at is a UTC time, or just a date if the set was logged for another day. */
 export type LoggedSet = {
   id: number; exercise_id: number; exercise: string; exercise_public_id: string; kind: Kind; performed_at: string
   reps: number | null; weight_lb: number | null; duration_seconds: number | null; distance_miles: number | null
@@ -47,14 +48,25 @@ const DAY = 'SELECT date, weight_lb, calories_in, calories_out FROM days WHERE u
 
 type SetQuery = { exerciseId?: number | null; before?: number; limit: number }
 
-/** Newest first. */
-export function listSets(db: DB, userId: number, { exerciseId = null, before = Number.MAX_SAFE_INTEGER, limit }: SetQuery) {
-  return db.prepare(`${SET} AND sets.id < ? AND exercise_id = coalesce(?, exercise_id) ORDER BY sets.id DESC LIMIT ?`)
-    .all(userId, before, exerciseId, limit) as LoggedSet[]
+/** Newest first, by when they were done. before is the id of the set to continue after. */
+export function listSets(db: DB, userId: number, { exerciseId = null, before, limit }: SetQuery) {
+  const order = 'ORDER BY performed_at DESC, sets.id DESC LIMIT ?'
+  if (before === undefined) {
+    return db.prepare(`${SET} AND exercise_id = coalesce(?, exercise_id) ${order}`).all(userId, exerciseId, limit) as LoggedSet[]
+  }
+  return db.prepare(`
+    ${SET} AND exercise_id = coalesce(?, exercise_id) AND (performed_at, sets.id) < (
+      SELECT s.performed_at, s.id FROM sets s JOIN exercises e ON e.id = s.exercise_id WHERE s.id = ? AND e.user_id = ?
+    ) ${order}`).all(userId, exerciseId, before, userId, limit) as LoggedSet[]
 }
 
-/** Logs sets of one exercise, all or none. loggedBy is the agent's name, or null for the user. */
-export function logSets(db: DB, userId: number, exerciseId: number, sets: SetFields[], loggedBy: string | null = null) {
+/**
+ * Logs sets of one exercise, all or none. loggedBy is the agent's name, or null for the user.
+ * Without a date, they were done now.
+ */
+export function logSets(db: DB, userId: number, exerciseId: number, sets: SetFields[],
+  { date, loggedBy = null }: { date?: string; loggedBy?: string | null } = {}) {
+  if (date !== undefined) checkDate(date)
   const exercise = db.prepare('SELECT kind, hidden_at FROM exercises WHERE id = ? AND user_id = ?').get(exerciseId, userId) as
     { kind: Kind; hidden_at: string | null } | undefined
   if (!exercise) throw new LogError(404, 'Exercise not found')
@@ -69,15 +81,15 @@ export function logSets(db: DB, userId: number, exerciseId: number, sets: SetFie
   }
 
   const insert = db.prepare(`
-    INSERT INTO sets (exercise_id, performed_at, reps, weight_lb, duration_seconds, distance_miles, logged_by)
-    VALUES (?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO sets (exercise_id, performed_at, reps, weight_lb, duration_seconds, distance_miles, logged_by, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
   `)
   const now = new Date().toISOString()
   return transaction(db, () => sets.map((set) => {
     // For bodyweight exercises, no added weight is recorded as 0.
     const weight = set.weight_lb ?? (exercise.kind === 'reps' ? 0 : null)
-    const { lastInsertRowid } = insert.run(exerciseId, now, set.reps ?? null, weight,
-      set.duration_seconds ?? null, set.distance_miles ?? null, loggedBy)
+    const { lastInsertRowid } = insert.run(exerciseId, date ?? now, set.reps ?? null, weight,
+      set.duration_seconds ?? null, set.distance_miles ?? null, loggedBy, now)
     return db.prepare(`${SET} AND sets.id = ?`).get(userId, lastInsertRowid) as LoggedSet
   }))
 }
@@ -92,14 +104,18 @@ const isDate = (s: string) => {
   return /^\d{4}-\d\d-\d\d$/.test(s) && !isNaN(date.getTime()) && date.toISOString().startsWith(s)
 }
 
+function checkDate(date: string) {
+  if (!isDate(date)) throw new LogError(400, 'Use a real date, like 2026-01-31')
+  // The furthest-ahead timezone is UTC+14.
+  if (date > new Date(Date.now() + 14 * 3_600_000).toISOString().slice(0, 10)) throw new LogError(400, 'That date is in the future')
+}
+
 /**
  * Creates a day or fills in its blanks, so weight can be logged in the morning and calories
  * at night. A saved value can't be changed.
  */
 export function logDay(db: DB, userId: number, date: string, values: DayFields): Day {
-  if (!isDate(date)) throw new LogError(400, 'Use a real date, like 2026-01-31')
-  // The furthest-ahead timezone is UTC+14.
-  if (date > new Date(Date.now() + 14 * 3_600_000).toISOString().slice(0, 10)) throw new LogError(400, 'That date is in the future')
+  checkDate(date)
   const fields = Object.keys(values) as (keyof DayFields)[]
   if (!fields.length) throw new LogError(400, 'Enter at least one value')
   const find = db.prepare(`${DAY} AND date = ?`)

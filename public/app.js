@@ -1,5 +1,5 @@
-import { $, api, el, hasTags, kinds, mediaElement, onSubmit, tagToggles } from './common.js'
-import { createHistory } from './history.js'
+import { $, api, el, hasTags, kinds, mediaElement, onSubmit, tagToggles, today } from './common.js'
+import { createHistory, dayOf } from './history.js'
 import { loadUser } from './topbar.js'
 
 const inputs = {
@@ -92,9 +92,22 @@ function renderHowTo() {
   $('#how-to-media').replaceChildren(...(exercise?.media ?? []).map((m, i) => mediaElement(exercise, m, i)))
 }
 
+const dateInput = setForm.elements.date
+dateInput.value = dateInput.max = today()
+
+/** The page may be left open past midnight. Moves the date along, unless another day was picked. */
+function updateToday() {
+  if (dateInput.value === dateInput.max) dateInput.value = today()
+  dateInput.max = today()
+}
+document.addEventListener('visibilitychange', updateToday)
+
 onSubmit(setForm, async (data) => {
+  updateToday()
   const exercise = exercises.find((e) => e.id === Number(data.get('exercise_id')))
   const body = { exercise_id: exercise.id }
+  // Sets done today are saved with the time instead.
+  if (dateInput.value !== today()) body.date = dateInput.value
   for (const name of ['reps', 'weight_lb', 'distance_miles']) {
     if (data.get(name)) body[name] = Number(data.get(name))
   }
@@ -116,7 +129,7 @@ function renderWeek(sets) {
   const days = Array.from({ length: 7 }, (_, i) => {
     const date = new Date()
     date.setDate(date.getDate() - 6 + i)
-    return { date, count: sets.filter((s) => new Date(s.performed_at).toDateString() === date.toDateString()).length }
+    return { date, count: sets.filter((s) => dayOf(s).toDateString() === date.toDateString()).length }
   })
   const most = Math.max(...days.map((d) => d.count))
   const total = days.reduce((sum, d) => sum + d.count, 0)
