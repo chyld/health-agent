@@ -25,7 +25,6 @@ db.exec(`
   INSERT INTO users (id, username, password_hash, created_at) VALUES (3, 'cat', '', '');
   INSERT INTO exercises (id, public_id, user_id, name, kind, tag, hidden_at) VALUES (10, 'x', 3, 'Run', 'reps', 'Cardio', NULL),
     (11, 'y', 3, 'Row', 'reps', 'Cardio', NULL), (12, 'z', 3, 'Gone', 'reps', NULL, '2026-11-01T12:00:00.000Z');
-  INSERT INTO plans VALUES (3, '2026-11-02', '[11,10,12]'), (3, '2026-11-04', '[10]');
   INSERT INTO notes VALUES (3, '2026-11-05', 'Rest', '[null]');
   INSERT INTO sets (exercise_id, reps, performed_at, created_at) VALUES
     (10, 1, '2026-11-01T15:00:00.000Z', '2026-11-01T15:00:00.000Z'), (11, 1, '2026-11-02T15:00:00.000Z', '2026-11-02T15:00:00.000Z'),
@@ -34,6 +33,13 @@ db.exec(`
 `)
 
 db.exec("UPDATE users SET timezone = 'America/Los_Angeles' WHERE id = 1; UPDATE users SET timezone = 'America/New_York' WHERE id = 3")
+
+const plan = (userId: number, date: string, days: Record<number, string>) =>
+  db.prepare('INSERT INTO plans (user_id, from_date, exercises) VALUES (?, ?, ?)')
+    .run(userId, date, JSON.stringify(Object.entries(days).map(([id, list]) => ({ exercise_id: Number(id), days: list.split(' ') }))))
+const daily = 'sun mon tue wed thu fri sat'
+plan(3, '2026-11-02', { 10: daily, 11: daily, 12: daily })
+plan(3, '2026-11-04', { 10: daily })
 
 async function connect(token: string, mode: 'auto' | 'legacy' = 'auto') {
   const client = new Client({ name: 'test', version: '1' }, { versionNegotiation: { mode } })
@@ -153,8 +159,9 @@ test('adds to notes without replacing them', async () => {
 test('shows plans, tags and the calendar', async () => {
   const token = addAgent(db, 3, 'grok')
   const { call } = await connect(token)
-  assert.deepEqual((await call('list_plans')).ok, [{ from_date: '2026-11-04', current: true, exercises: ['Run'] },
-    { from_date: '2026-11-02', current: false, exercises: ['Row', 'Run', 'Gone (hidden)'] }])
+  const every = (exercise: string) => ({ exercise, days: 'every day' })
+  assert.deepEqual((await call('list_plans')).ok, [{ from_date: '2026-11-04', current: true, exercises: [every('Run')] },
+    { from_date: '2026-11-02', current: false, exercises: [every('Run'), every('Row'), every('Gone (hidden)')] }])
   const byTag = Object.fromEntries((await call('list_tags')).ok.map((t: any) => [t.tag, t.exercises]))
   assert.deepEqual([byTag.Cardio, byTag.Strength, byTag.null], [['Row', 'Run'], [], []])
 
@@ -194,6 +201,24 @@ test("goes by the user's own today", async () => {
   assert.match((await call('log_note', { text: 'x' })).error!, /open the app once/)
   assert.match((await call('calendar')).error!, /open the app once/)
   assert.ok((await call('log_sets', { exercise: 'Dip', sets: [{ reps: 7 }] })).ok, "sets done now don't need it")
+})
+
+test('judges each day by what was planned for that weekday', async () => {
+  db.exec(`
+    INSERT INTO users (id, username, password_hash, created_at, timezone) VALUES (5, 'eve', '', '', 'UTC');
+    INSERT INTO exercises (id, public_id, user_id, name, kind) VALUES (30, 'u', 5, 'Push-up', 'reps'), (31, 'v', 5, 'Hike', 'reps');
+    INSERT INTO sets (exercise_id, reps, performed_at, created_at) VALUES (30, 1, '2026-11-02T12:00:00.000Z', '2026-11-02T12:00:00.000Z'),
+      (30, 1, '2026-11-03T12:00:00.000Z', '2026-11-03T12:00:00.000Z'), (30, 1, '2026-11-04T12:00:00.000Z', '2026-11-04T12:00:00.000Z');
+  `)
+  plan(5, '2026-11-02', { 30: 'mon tue', 31: 'tue' }) // a Monday
+  const { call } = await connect(addAgent(db, 5, 'grok'))
+  assert.deepEqual((await call('list_plans')).ok[0].exercises, [{ exercise: 'Push-up', days: ['mon', 'tue'] }, { exercise: 'Hike', days: ['tue'] }])
+  const days = (await call('calendar', { month: '2026-11' })).ok.days.map(({ exercises, note, ...day }: any) => day)
+  assert.deepEqual(days, [
+    { date: '2026-11-02', plan_completed: true },
+    { date: '2026-11-03', plan_completed: false, plan_not_logged: ['Hike'] },
+    { date: '2026-11-04', plan_completed: false, rest_day: true },
+  ])
 })
 
 test('removing an agent stops it', async () => {

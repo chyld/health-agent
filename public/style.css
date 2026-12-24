@@ -249,6 +249,11 @@ button.tag[aria-pressed=true] { background: var(--c); color: light-dark(#fff, #1
 #plan li { counter-increment: plan; }
 #plan li::before, .plan-card li::before { content: counter(plan); flex: none; min-width: 1.4rem; color: var(--muted); font-weight: 700; font-variant-numeric: tabular-nums; }
 #plan .name { font-weight: 600; }
+#plan-form { grid-template-columns: minmax(0, 1fr); }
+#plan li { flex-wrap: wrap; }
+#plan .days { flex-basis: 100%; min-width: 0; display: flex; gap: .35rem; padding-left: 1.9rem; }
+#plan .days button { flex: 0 1 2.1rem; min-width: 0; min-height: 0; aspect-ratio: 1; padding: 0; border-radius: 50%; font-size: .8rem; color: var(--muted); }
+#plan .days [aria-pressed=true] { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
 .confirm { color: var(--error); border-color: var(--error); }
 
 /* Exercise cards: compact rows. --c, from the tag's .tag-<color> class, colors the hover border and the initial shown without a photo. */

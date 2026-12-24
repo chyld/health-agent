@@ -4,7 +4,7 @@ export type DB = DatabaseSync
 
 // Append only: each entry runs once, tracked by PRAGMA user_version. The first is the whole schema.
 // To change it once there's data to keep, add an entry instead of editing one.
-const migrations = [
+export const migrations = [
   `
   CREATE TABLE users (
     id INTEGER PRIMARY KEY,
@@ -97,6 +97,15 @@ const migrations = [
     exercise_ids TEXT NOT NULL, -- a JSON array, in order
     PRIMARY KEY (user_id, from_date)
   ) STRICT;
+  `,
+  // Each exercise in a plan now has its days: [{"exercise_id": 1, "days": ["mon", "fri"]}, ...]. Until now it was every day.
+  `
+  ALTER TABLE plans ADD COLUMN exercises TEXT NOT NULL DEFAULT '[]';
+  UPDATE plans SET exercises = (
+    SELECT json_group_array(json_object('exercise_id', value, 'days', json('["sun","mon","tue","wed","thu","fri","sat"]')) ORDER BY key)
+    FROM json_each(plans.exercise_ids)
+  );
+  ALTER TABLE plans DROP COLUMN exercise_ids;
   `,
 ]
 

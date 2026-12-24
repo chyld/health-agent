@@ -233,29 +233,37 @@ test('plan: ordered, replaced as a whole, and private', async () => {
   const make = async (who: typeof ann, name: string) => (await who('POST', '/exercises', { name, kind: 'reps' })).body.id
   const [a, b, c] = [await make(ann, 'A'), await make(ann, 'B'), await make(ann, 'C')]
   const bobs = await make(bob, 'A')
+  const daily = (...ids: number[]) => ids.map((exercise_id) => ({ exercise_id, days: ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'] }))
   assert.deepEqual((await ann('GET', '/plan')).body, [])
-  await bob('PUT', '/plan', { date: '2026-01-05', exercise_ids: [bobs] })
-  assert.deepEqual((await ann('PUT', '/plan', { date: '2026-01-05', exercise_ids: [c, a] })).body, [c, a])
-  assert.deepEqual((await ann('PUT', '/plan', { date: '2026-01-05', exercise_ids: [b, c, a] })).body, [b, c, a])
-  assert.equal((await ann('PUT', '/plan', { date: '2026-01-05', exercise_ids: [a, bobs] })).status, 400)
-  assert.equal((await ann('PUT', '/plan', { date: '2026-01-05', exercise_ids: [a, a] })).status, 400)
-  assert.deepEqual((await ann('GET', '/plan')).body, [b, c, a], 'a refused change leaves the plan alone')
-  assert.deepEqual((await ann('PUT', '/plan', { date: '2026-01-05', exercise_ids: [] })).body, [])
-  assert.deepEqual((await bob('GET', '/plan')).body, [bobs])
+  await bob('PUT', '/plan', { date: '2026-01-05', exercises: daily(bobs) })
+  assert.deepEqual((await ann('PUT', '/plan', { date: '2026-01-05', exercises: daily(c, a) })).body, daily(c, a))
+  assert.deepEqual((await ann('PUT', '/plan', { date: '2026-01-05', exercises: daily(b, c, a) })).body, daily(b, c, a))
+  assert.equal((await ann('PUT', '/plan', { date: '2026-01-05', exercises: daily(a, bobs) })).status, 400)
+  assert.equal((await ann('PUT', '/plan', { date: '2026-01-05', exercises: daily(a, a) })).status, 400)
+  assert.deepEqual((await ann('GET', '/plan')).body, daily(b, c, a), 'a refused change leaves the plan alone')
+  assert.deepEqual((await ann('PUT', '/plan', { date: '2026-01-05', exercises: daily() })).body, [])
+  assert.deepEqual((await bob('GET', '/plan')).body, daily(bobs))
 
   // A change applies from its date, and earlier days keep the plan they had.
-  await ann('PUT', '/plan', { date: '2026-01-07', exercise_ids: [a, b] })
-  await ann('PUT', '/plan', { date: '2026-01-08', exercise_ids: [a] })
-  await ann('PUT', '/plan', { date: '2026-01-07', exercise_ids: [c] })
-  assert.deepEqual((await ann('GET', '/plans')).body, [{ from_date: '2026-01-07', exercise_ids: [c] }])
+  await ann('PUT', '/plan', { date: '2026-01-07', exercises: daily(a, b) })
+  await ann('PUT', '/plan', { date: '2026-01-08', exercises: daily(a) })
+  await ann('PUT', '/plan', { date: '2026-01-07', exercises: daily(c) })
+  assert.deepEqual((await ann('GET', '/plans')).body, [{ from_date: '2026-01-07', exercises: daily(c) }])
   // Many changes in a day make one entry, and changing it back makes none.
-  for (const exercise_ids of [[a], [a, b], [b]]) await ann('PUT', '/plan', { date: '2026-01-09', exercise_ids })
-  assert.deepEqual((await ann('GET', '/plans')).body.map((p: any) => p.exercise_ids), [[b], [c]])
-  for (const exercise_ids of [[a], [b]]) await ann('PUT', '/plan', { date: '2026-01-10', exercise_ids })
+  for (const exercise_ids of [[a], [a, b], [b]]) await ann('PUT', '/plan', { date: '2026-01-09', exercises: daily(...exercise_ids) })
+  assert.deepEqual((await ann('GET', '/plans')).body.map((p: any) => p.exercises), [daily(b), daily(c)])
+  for (const exercise_ids of [[a], [b]]) await ann('PUT', '/plan', { date: '2026-01-10', exercises: daily(...exercise_ids) })
   assert.deepEqual((await ann('GET', '/plans')).body.map((p: any) => p.from_date), ['2026-01-09', '2026-01-07'])
-  await ann('PUT', '/plan', { date: '2026-01-09', exercise_ids: [c] })
-  assert.deepEqual((await ann('GET', '/plan')).body, [c])
-  assert.equal((await ann('PUT', '/plan', { date: '2999-01-01', exercise_ids: [] })).status, 400)
+  await ann('PUT', '/plan', { date: '2026-01-09', exercises: daily(c) })
+  assert.deepEqual((await ann('GET', '/plan')).body, daily(c))
+  assert.equal((await ann('PUT', '/plan', { date: '2999-01-01', exercises: daily() })).status, 400)
+
+  // Each exercise has its own days, kept in the order of the week.
+  const exercises = [{ exercise_id: a, days: ['fri', 'mon'] }, { exercise_id: b, days: ['sun'] }]
+  assert.deepEqual((await ann('PUT', '/plan', { date: '2026-01-11', exercises })).body, [{ exercise_id: a, days: ['mon', 'fri'] }, exercises[1]])
+  for (const days of [[], ['mon', 'mon'], ['monday'], undefined]) {
+    assert.equal((await ann('PUT', '/plan', { date: '2026-01-11', exercises: [{ exercise_id: a, days }] })).status, 400)
+  }
 })
 
 test('time zone: saved for each user', async () => {

@@ -51,6 +51,13 @@ export function asDate(date) {
   const [y, m, d] = date.split('-').map(Number)
   return new Date(y, m - 1, d)
 }
+/** The days of the week, as plans store them. */
+export const weekdays = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']
+export const weekdayOf = (date) => weekdays[asDate(date).getDay()]
+/** A weekday's name in the user's language. 2023 began on a Sunday. */
+export const weekdayName = (day, style) =>
+  new Date(2023, 0, 1 + weekdays.indexOf(day)).toLocaleDateString(undefined, { weekday: style })
+
 /** The reverse of asDate. */
 export const asText = (date) => [date.getFullYear(), date.getMonth() + 1, date.getDate()].map((n) => String(n).padStart(2, '0')).join('-')
 

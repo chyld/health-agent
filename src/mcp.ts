@@ -5,7 +5,7 @@ import type { FastifyInstance } from 'fastify'
 import { findAgent, type Agent } from './agents.ts'
 import type { DB } from './db.ts'
 import { addToNote, checkDate, daySchema, fieldsFor, listDays, listNotes, listSets, LogError, logDay, logSets, MAX_NOTE, setSchema, type DayFields, type Kind, type LoggedSet, type SetFields } from './log.ts'
-import { calendarMonth, listPlans } from './plan.ts'
+import { calendarMonth, listPlans, weekdays } from './plan.ts'
 import { tags, type Tag } from './tags.ts'
 import { todayIn } from './timezone.ts'
 
@@ -27,8 +27,8 @@ matches, say so and ask them to add it in the app.
 Everything is recorded for today, where they are, unless you send a date. Only send one if they mean another day.
 The calendar tool tells you today's date there, which can differ from yours.
 
-Their daily plan is the exercises they want to do every day. It's completed by logging at least one set of each
-on the day itself: sets added later don't count. They can only change the plan, tags and exercises in the app.
+Their plan is the exercises they want to do on each day of the week. A day's plan is completed by logging at least
+one set of each exercise planned for that weekday, on the day itself: sets added later don't count. They can only change the plan, tags and exercises in the app.
 
 Each day has one note. You can add to it, but not change or remove what's there. They can do that in the app.
 
@@ -159,12 +159,13 @@ function buildServer(db: DB, agent: Agent, log: FastifyInstance['log']): McpServ
   tool<{ limit?: number }>('recent_notes', 'Lists the notes for each day, newest first.',
     object({ limit: limit(14) }), true, ({ limit = 14 }) => listNotes(db, userId, limit).map(withoutNames))
 
-  tool('list_plans', 'Lists the daily plans, newest first. The first is the current one. Each applied from its date until the next one.',
+  tool('list_plans', 'Lists the plans, newest first, with the weekdays for each exercise. The first is the current one. Each applied from its date until the next one.',
     object({}), true, () => {
       const names = new Map(db.prepare('SELECT id, name, hidden_at FROM exercises WHERE user_id = ?').all(userId)
         .map((e) => [e.id, e.hidden_at ? `${e.name} (hidden)` : e.name]))
-      return listPlans(db, userId).map(({ from_date, exercise_ids }, i) =>
-        ({ from_date, current: i === 0, exercises: exercise_ids.map((id) => names.get(id)) }))
+      return listPlans(db, userId).map(({ from_date, exercises }, i) =>
+        ({ from_date, current: i === 0, 
+          exercises: exercises.map(({ exercise_id, days }) => ({ exercise: names.get(exercise_id), days: days.length === weekdays.length ? 'every day' : days })) }))
     })
 
   tool('list_tags', 'Lists the tags and the exercises with each one. An exercise has one tag at most.', object({}), true, () => {
@@ -173,7 +174,7 @@ function buildServer(db: DB, agent: Agent, log: FastifyInstance['log']): McpServ
   })
 
   tool<{ month?: string }>('calendar',
-    "Shows a month by day: how many sets of each exercise, whether that day's plan was completed, and its note. If it wasn't, plan_not_logged lists what's missing (for today, what's left), and plan_logged_too_late lists what was only added on a later day, which doesn't count. Days with no sets or note are left out, except today.",
+    "Shows a month by day: how many sets of each exercise, whether that day's plan was completed, and its note. rest_day means nothing was planned. If the plan wasn't completed, plan_not_logged lists what's missing (for today, what's left), and plan_logged_too_late lists what was only added on a later day, which doesn't count. Days with no sets or note are left out, except today.",
     object({
       month: { type: 'string', description: 'YYYY-MM. Leave it out for this month.' },
     }), true, ({ month }) => calendarMonth(db, userId, timeZone(), month))

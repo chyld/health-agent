@@ -1,4 +1,4 @@
-import { $, api, asDate, asText, dateOf, el, tagOf, tags, today } from './common.js'
+import { $, api, asDate, asText, dateOf, el, tagOf, tags, today, weekdayName, weekdayOf, weekdays } from './common.js'
 import { loggedSameDay } from './history.js'
 import './topbar.js'
 
@@ -10,11 +10,11 @@ let month = thisMonth()
 
 const dot = (tag) => el('span', { className: `dot ${tag ? `tag-${tag.color}` : ''}` })
 
-/** Whether every exercise in the plan for that day was logged, on the day itself. Agents get the same rule from src/plan.ts. */
+/** Whether every exercise planned for that weekday was logged, on the day itself. Agents get the same rule from src/plan.ts. */
 function planCompleted(date, sets, plans, exercises) {
   const plan = plans.find((p) => p.from_date <= asText(date)) // newest first
   // Hidden exercises can't be logged, so they don't count from the day they were hidden.
-  const needed = (plan?.exercise_ids ?? []).filter((id) => {
+  const needed = (plan?.exercises ?? []).filter((item) => item.days.includes(weekdayOf(asText(date)))).map((item) => item.exercise_id).filter((id) => {
     const hiddenAt = exercises.find((e) => e.id === id)?.hidden_at
     return !hiddenAt || dateOf(hiddenAt) > asText(date)
   })
@@ -67,9 +67,7 @@ $('#previous').addEventListener('click', () => move(-1))
 $('#next').addEventListener('click', () => move(1))
 $('#this-month').addEventListener('click', () => show(thisMonth()))
 
-// 2023 began on a Sunday.
-$('#weekdays').append(...Array.from({ length: 7 }, (_, i) =>
-  el('span', {}, new Date(2023, 0, i + 1).toLocaleDateString(undefined, { weekday: 'short' }))))
+$('#weekdays').append(...weekdays.map((day) => el('span', {}, weekdayName(day, 'short'))))
 $('#legend').append(...tags.map((tag) => el('li', {}, dot(tag), tag.name)), el('li', {}, dot(), 'No tag'),
   el('li', {}, el('span', { className: 'star' }, '★'), 'Note'),
   el('li', {}, el('span', { className: 'completed-key' }), 'Plan completed'))

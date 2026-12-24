@@ -1,4 +1,4 @@
-import { $, api, dateOf, el, kinds, mediaElement, onSubmit, tagFilter, today } from './common.js'
+import { $, api, dateOf, el, kinds, mediaElement, onSubmit, tagFilter, today, weekdayOf } from './common.js'
 import { loggedSameDay } from './history.js'
 import { loadUser, session } from './topbar.js'
 
@@ -129,7 +129,7 @@ onSubmit(setForm, async (data) => {
 
 // ---- Today's plan
 
-let plan = [] // exercise ids, in order
+let plan = [] // like { exercise_id: 1, days: ['mon', 'fri'] }, in order
 let recentSets = [] // from around today, since set times are in UTC
 
 async function loadPlan() {
@@ -138,7 +138,9 @@ async function loadPlan() {
 }
 
 function renderPlan() {
-  const planned = plan.map((id) => exercises.find((e) => e.id === id)).filter((e) => e && !e.hidden_at)
+  const visible = plan.map(({ exercise_id, days }) => ({ days, exercise: exercises.find((e) => e.id === exercise_id) }))
+    .filter(({ exercise }) => exercise && !exercise.hidden_at)
+  const planned = visible.filter(({ days }) => days.includes(weekdayOf(today()))).map(({ exercise }) => exercise)
   const todaysSets = recentSets.filter((s) => dateOf(s.performed_at) === today() && loggedSameDay(s))
   let done = 0
   $('#today-list').replaceChildren(...planned.map((exercise) => {
@@ -155,11 +157,11 @@ function renderPlan() {
     })
     return el('li', {}, button)
   }))
-  $('#today-count').textContent = done === planned.length ? 'All done!' : `${done} of ${planned.length} done`
+  $('#today-count').textContent = !planned.length ? 'Rest day' : done === planned.length ? 'All done!' : `${done} of ${planned.length} done`
   // Only today's plan can be worked on, so it's out of the way while logging for another day.
   const otherDay = dateInput.value && dateInput.value !== today()
-  $('#today').hidden = otherDay || !planned.length
-  $('#no-plan').hidden = otherDay || planned.length > 0 || !exercises.some((e) => !e.hidden_at)
+  $('#today').hidden = otherDay || !visible.length
+  $('#no-plan').hidden = otherDay || visible.length > 0 || !exercises.some((e) => !e.hidden_at)
 }
 
 dateInput.addEventListener('change', renderPlan)
