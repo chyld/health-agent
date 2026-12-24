@@ -44,7 +44,7 @@ Exercises can have one tag each, from a fixed list in `src/tags.ts`.
 ## Agents
 
 AI agents can log sets, daily values and notes, and read your exercises, tags, plans, history and calendar,
-through the MCP server at `/mcp`. Give each agent its own token, on your
+through the MCP server at `/mcp`. They go by your time zone, which is saved whenever you open the app. Give each agent its own token, on your
 profile page (click your username) or from the command line:
 
     docker compose exec app user agent-add <username> <agent name>

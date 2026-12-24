@@ -3,6 +3,7 @@
 import { transaction, type DB } from './db.ts'
 import { checkDate, listCalendar, listNotes, LogError } from './log.ts'
 import type { Tag } from './tags.ts'
+import { localDates, todayIn } from './timezone.ts'
 
 /** exercise_ids includes hidden exercises, which come back if they're shown again. */
 export type Plan = { from_date: string; exercise_ids: number[] }
@@ -33,18 +34,13 @@ export function savePlan(db: DB, userId: number, date: string, exerciseIds: numb
 }
 
 /**
- * A month, like 2026-01, as the calendar page shows it: each day with sets or a note, by the user's own days.
+ * A month, like 2026-01, as the calendar page shows it: today, and each day with sets or a note, by the user's own days.
  * A plan is completed when all its exercises were logged on the day itself, the same rule as in public/calendar.js.
  */
-export function calendarMonth(db: DB, userId: number, month: string, timeZone: string) {
+export function calendarMonth(db: DB, userId: number, timeZone: string, month = todayIn(timeZone).slice(0, 7)) {
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new LogError(400, 'Use a month like 2026-01')
-  let format: Intl.DateTimeFormat
-  try {
-    format = new Intl.DateTimeFormat('sv-SE', { timeZone, dateStyle: 'short' }) // like 2026-01-31
-  } catch {
-    throw new LogError(400, `Unknown timezone "${timeZone}". Use a name like America/New_York`)
-  }
-  const localDate = (time: string) => (time.includes('T') ? format.format(new Date(time)) : time)
+  const localDate = localDates(timeZone)
+  const today = todayIn(timeZone)
 
   // Times are in UTC, so look a little past both ends of the month.
   const [year, number] = month.split('-').map(Number)
@@ -52,20 +48,28 @@ export function calendarMonth(db: DB, userId: number, month: string, timeZone: s
   const sets = listCalendar(db, userId, edge(0), edge(3, 1)).map((set) => ({ ...set, date: localDate(set.performed_at) }))
   const notes = listNotes(db, userId)
   const plans = listPlans(db, userId)
-  const hidden = new Map(db.prepare('SELECT id, hidden_at FROM exercises WHERE user_id = ? AND hidden_at IS NOT NULL').all(userId)
-    .map((e) => [e.id as number, localDate(e.hidden_at as string)]))
+  const exercises = new Map((db.prepare('SELECT id, name, hidden_at FROM exercises WHERE user_id = ?').all(userId) as
+    { id: number; name: string; hidden_at: string | null }[]).map((e) => [e.id, { name: e.name, hidden: e.hidden_at && localDate(e.hidden_at) }]))
 
-  const dates = [...new Set([...sets, ...notes].map((entry) => entry.date))].filter((date) => date.startsWith(month)).sort()
-  return dates.map((date) => {
+  const dates = [...new Set([today, ...[...sets, ...notes].map((entry) => entry.date)])].filter((date) => date.startsWith(month)).sort()
+  const days = dates.map((date) => {
     const daySets = sets.filter((set) => set.date === date)
     const counts = new Map<string, { exercise: string; tag: Tag | null; sets: number }>()
     for (const { exercise, tag } of daySets) counts.set(exercise, { exercise, tag, sets: (counts.get(exercise)?.sets ?? 0) + 1 })
-    const needed = (plans.find((plan) => plan.from_date <= date)?.exercise_ids ?? [])
-      .filter((id) => !(hidden.has(id) && hidden.get(id)! <= date))
+
+    // Hidden exercises can't be logged, so they don't count from the day they were hidden.
+    const planned = (plans.find((plan) => plan.from_date <= date)?.exercise_ids ?? [])
+      .filter((id) => !(exercises.get(id)!.hidden && exercises.get(id)!.hidden! <= date))
+    const logged = new Set(daySets.map((set) => set.exercise_id))
     const onTheDay = new Set(daySets.filter((set) => localDate(set.created_at) === date).map((set) => set.exercise_id))
+    const names = (ids: number[]) => ids.map((id) => exercises.get(id)!.name)
+    const missing = names(planned.filter((id) => !logged.has(id)))
+    const late = names(planned.filter((id) => logged.has(id) && !onTheDay.has(id)))
     return {
-      date, exercises: [...counts.values()], plan_completed: needed.length > 0 && needed.every((id) => onTheDay.has(id)),
+      date, exercises: [...counts.values()], plan_completed: planned.length > 0 && !missing.length && !late.length,
+      ...(missing.length && { plan_not_logged: missing }), ...(late.length && { plan_logged_too_late: late }),
       note: notes.find((note) => note.date === date)?.text ?? null,
     }
   })
+  return { today, timezone: timeZone, days }
 }

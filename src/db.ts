@@ -164,6 +164,8 @@ export const migrations: (string | ((db: DB) => void))[] = [
     FROM plan_exercises JOIN exercises ON exercises.id = exercise_id GROUP BY user_id;
   DROP TABLE plan_exercises;
   `,
+  // NULL until they next open the app.
+  'ALTER TABLE users ADD COLUMN timezone TEXT',
 ]
 
 export function openDb(path: string): DB {

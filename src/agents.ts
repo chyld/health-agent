@@ -2,7 +2,7 @@
 import { createHash, randomBytes } from 'node:crypto'
 import type { DB } from './db.ts'
 
-export type Agent = { id: number; name: string; user_id: number; username: string }
+export type Agent = { id: number; name: string; user_id: number; username: string; timezone: string | null }
 
 export const agentNamePattern = /^[\w.-]{1,50}$/
 export const agentNameRule = 'Agent names can use letters, numbers, dots, dashes and underscores (50 at most)'
@@ -27,7 +27,7 @@ export function findAgent(db: DB, authorization: string | undefined): Agent | nu
   const token = authorization?.match(/^Bearer +(\S+)$/i)?.[1]
   if (!token) return null
   const agent = db.prepare(`
-    SELECT agents.id, agents.name, user_id, username FROM agents JOIN users ON users.id = user_id WHERE token_hash = ?
+    SELECT agents.id, agents.name, user_id, username, timezone FROM agents JOIN users ON users.id = user_id WHERE token_hash = ?
   `).get(hashToken(token)) as Agent | undefined
   if (!agent) return null
   db.prepare('UPDATE agents SET last_used_at = ? WHERE id = ?').run(new Date().toISOString(), agent.id)

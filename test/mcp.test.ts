@@ -5,6 +5,7 @@ import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/cli
 import { addAgent } from '../src/agents.ts'
 import { buildApp } from '../src/app.ts'
 import { openDb } from '../src/db.ts'
+import { todayIn } from '../src/timezone.ts'
 
 const db = openDb(':memory:')
 const app = await buildApp(db, { mediaDir: tmpdir() })
@@ -30,6 +31,8 @@ db.exec(`
     (10, 1, '2026-11-02T16:00:00.000Z', '2026-11-02T16:00:00.000Z'), (10, 1, '2026-11-03T03:00:00.000Z', '2026-11-03T03:00:00.000Z'),
     (11, 1, '2026-11-03T15:00:00.000Z', '2026-11-03T15:00:00.000Z'), (10, 1, '2026-11-03', '2026-11-06T15:00:00.000Z');
 `)
+
+db.exec("UPDATE users SET timezone = 'America/Los_Angeles' WHERE id = 1; UPDATE users SET timezone = 'America/New_York' WHERE id = 3")
 
 async function connect(token: string, mode: 'auto' | 'legacy' = 'auto') {
   const client = new Client({ name: 'test', version: '1' }, { versionNegotiation: { mode } })
@@ -112,7 +115,7 @@ test('logs a day once', async () => {
   const { call } = await connect(grok)
   assert.deepEqual((await call('log_day', { date: '2026-12-01', weight_lb: 180.5 })).ok.saved,
     { date: '2026-12-01', weight_lb: 180.5, calories_in: null, calories_out: null })
-  assert.match((await call('log_day', { date: '2026-12-01', weight_lb: 170, calories_in: 2000 })).error!, /Weight is already 180.5/)
+  assert.match((await call('log_day', { date: '2026-12-01', weight_lb: 170, calories_in: 2000 })).error!, /Weight is already 180.5 .*Nothing was saved/)
   assert.ok((await call('log_day', { date: '2026-12-01', calories_in: 2000 })).ok)
   assert.match((await call('log_day', { date: '2999-01-01', weight_lb: 1 })).error!, /future/)
   assert.deepEqual((await call('recent_days')).ok, [{ date: '2026-12-01', weight_lb: 180.5, calories_in: 2000, calories_out: null }])
@@ -140,14 +143,40 @@ test('shows plans, tags and the calendar', async () => {
 
   const run = (sets: number) => ({ exercise: 'Run', tag: 'Cardio', sets })
   const row = { exercise: 'Row', tag: 'Cardio', sets: 1 }
-  assert.deepEqual((await call('calendar', { month: '2026-11', timezone: 'America/New_York' })).ok, [
+  const { days, ...where } = (await call('calendar', { month: '2026-11' })).ok
+  assert.deepEqual(where, { today: todayIn('America/New_York'), timezone: 'America/New_York' })
+  assert.deepEqual(days, [
     { date: '2026-11-01', exercises: [run(1)], plan_completed: false, note: null }, // before the first plan
     { date: '2026-11-02', exercises: [row, run(2)], plan_completed: true, note: null }, // 03:00 UTC is still the day before
-    { date: '2026-11-03', exercises: [run(1), row], plan_completed: false, note: null }, // Run was added later
-    { date: '2026-11-05', exercises: [], plan_completed: false, note: 'Rest' },
+    { date: '2026-11-03', exercises: [run(1), row], plan_completed: false, plan_logged_too_late: ['Run'], note: null }, // Run was added later
+    { date: '2026-11-05', exercises: [], plan_completed: false, plan_not_logged: ['Run'], note: 'Rest' },
   ])
-  assert.match((await call('calendar', { month: '2026-13', timezone: 'UTC' })).error!, /month/)
-  assert.match((await call('calendar', { month: '2026-11', timezone: 'Mars/Base' })).error!, /Unknown timezone/)
+  assert.match((await call('calendar', { month: '2026-13' })).error!, /month/)
+  // Today is always there, so what's left can be seen before anything is logged.
+  assert.deepEqual((await call('calendar')).ok.days.find((d: any) => d.date === todayIn('America/New_York')).plan_not_logged, ['Run'])
+})
+
+test("goes by the user's own today", async () => {
+  // Whatever the time is, one of these is a day ahead of the other.
+  const [east, west] = ['Pacific/Kiritimati', 'Pacific/Pago_Pago']
+  const [tomorrow, today] = [todayIn(east), todayIn(west)]
+  assert.ok(tomorrow > today)
+  db.prepare("INSERT INTO users (id, username, password_hash, created_at, timezone) VALUES (4, 'dan', '', '', ?)").run(west)
+  db.exec("INSERT INTO exercises (id, public_id, user_id, name, kind) VALUES (20, 'w', 4, 'Dip', 'reps')")
+  const { call } = await connect(addAgent(db, 4, 'grok'))
+  for (const [name, args] of [['log_sets', { exercise: 'Dip', sets: [{ reps: 5 }] }], ['log_day', { weight_lb: 180 }], ['log_note', { text: 'Hi' }]] as const) {
+    assert.match((await call(name, { ...args, date: tomorrow })).error!, new RegExp(`future.*today is ${today}`), name)
+    assert.ok((await call(name, args)).ok, name)
+  }
+  assert.equal((await call('recent_days')).ok[0].date, today)
+  assert.equal((await call('recent_notes')).ok[0].date, today)
+  // Sending today's date is the same as leaving it out.
+  assert.match((await call('log_sets', { exercise: 'Dip', sets: [{ reps: 6 }], date: today })).ok.saved[0].performed_at, /T/)
+
+  db.exec('UPDATE users SET timezone = NULL WHERE id = 4')
+  assert.match((await call('log_note', { text: 'x' })).error!, /open the app once/)
+  assert.match((await call('calendar')).error!, /open the app once/)
+  assert.ok((await call('log_sets', { exercise: 'Dip', sets: [{ reps: 7 }] })).ok, "sets done now don't need it")
 })
 
 test('removing an agent stops it', async () => {

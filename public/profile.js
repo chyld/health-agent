@@ -51,8 +51,9 @@ onSubmit($('#agent-form'), async (data) => {
 })
 
 try {
-  const { username } = await loadUser()
+  const { username, timezone } = await loadUser()
   if (username) $('#name').textContent = username
+  if (timezone) $('#timezone').textContent = `Time zone: ${timezone.replaceAll('_', ' ')}, from this device. Agents use it to know what day it is for you.`
   agents = (await api('GET', '/agents')).reverse() // newest first
   render()
 } catch (err) {

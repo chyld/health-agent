@@ -49,7 +49,7 @@ test('data routes need a session, and expired sessions do not count', async () =
     ['GET', '/api/sets'], ['POST', '/api/sets'], ['GET', '/api/calendar'], ['GET', '/api/plan'], ['GET', '/api/plans'], ['PUT', '/api/plan'], ['GET', '/api/notes'], ['PUT', '/api/notes/2026-01-01'],
     ['POST', '/api/exercises/1/media'],
     ['GET', '/api/days'], ['PATCH', '/api/days/2026-01-01'],
-    ['GET', '/api/agents'], ['POST', '/api/agents'], ['DELETE', '/api/agents/1'],
+    ['PUT', '/api/timezone'], ['GET', '/api/agents'], ['POST', '/api/agents'], ['DELETE', '/api/agents/1'],
     ['GET', '/api/media/1']] as const) {
     assert.equal((await app.inject({ method, url })).statusCode, 401, `${method} ${url}`)
   }
@@ -256,6 +256,17 @@ test('plan: ordered, replaced as a whole, and private', async () => {
   await ann('PUT', '/plan', { date: '2026-01-09', exercise_ids: [c] })
   assert.deepEqual((await ann('GET', '/plan')).body, [c])
   assert.equal((await ann('PUT', '/plan', { date: '2999-01-01', exercise_ids: [] })).status, 400)
+})
+
+test('time zone: saved for each user', async () => {
+  const { as } = await setup()
+  const ann = await as('ann')
+  const bob = await as('bob')
+  assert.equal((await ann('GET', '/session')).body.timezone, null)
+  assert.equal((await ann('PUT', '/timezone', { timezone: 'America/Los_Angeles' })).status, 204)
+  assert.equal((await ann('PUT', '/timezone', { timezone: 'Mars/Base' })).status, 400)
+  assert.equal((await ann('GET', '/session')).body.timezone, 'America/Los_Angeles')
+  assert.equal((await bob('GET', '/session')).body.timezone, null)
 })
 
 test('exercises have a description', async () => {

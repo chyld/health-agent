@@ -4,9 +4,10 @@ import { createMcpHandler, fromJsonSchema, McpServer } from '@modelcontextprotoc
 import type { FastifyInstance } from 'fastify'
 import { findAgent, type Agent } from './agents.ts'
 import type { DB } from './db.ts'
-import { addToNote, daySchema, fieldsFor, listDays, listNotes, listSets, LogError, logDay, logSets, MAX_NOTE, setSchema, type DayFields, type Kind, type LoggedSet, type SetFields } from './log.ts'
+import { addToNote, checkDate, daySchema, fieldsFor, listDays, listNotes, listSets, LogError, logDay, logSets, MAX_NOTE, setSchema, type DayFields, type Kind, type LoggedSet, type SetFields } from './log.ts'
 import { calendarMonth, listPlans } from './plan.ts'
 import { tags, type Tag } from './tags.ts'
+import { todayIn } from './timezone.ts'
 
 const REPEAT_WINDOW_MS = 5 * 60_000
 
@@ -23,7 +24,8 @@ To log a workout: call list_exercises, match what they said to one of those exer
 with its exact name. "Three sets of 8 at 135" is three separate sets. You can't create exercises. If nothing
 matches, say so and ask them to add it in the app.
 
-Sets are recorded as done now. If they describe a workout from another day, send its date.
+Everything is recorded for today, where they are, unless you send a date. Only send one if they mean another day.
+The calendar tool tells you today's date there, which can differ from yours.
 
 Their daily plan is the exercises they want to do every day. It's completed by logging at least one set of each
 on the day itself: sets added later don't count. They can only change the plan, tags and exercises in the app.
@@ -74,6 +76,21 @@ function buildServer(db: DB, agent: Agent, log: FastifyInstance['log']): McpServ
     return found
   }
 
+  function timeZone(): string {
+    if (agent.timezone) return agent.timezone
+    throw new LogError(409, `${agent.username}'s time zone isn't known yet, so nothing was saved or read. Ask them to open the app once, which sets it, then try again.`)
+  }
+
+  /** The date sent, or today where the user is. Refuses dates that haven't started there. */
+  function dayFor(date?: string): string {
+    const today = todayIn(timeZone())
+    if (date === undefined) return today
+    checkDate(date)
+    if (date > today) throw new LogError(400, `That date is in the future. For ${agent.username}, today is ${today}`)
+    return date
+  }
+  const dateSchema = { type: 'string', description: 'YYYY-MM-DD. Only for another day: leave it out for today.' }
+
   /** Whether this agent just logged these same sets, as when a call is retried after a timeout. */
   function isRepeat(exerciseId: number, sets: SetFields[], date?: string) {
     const last = (db.prepare('SELECT * FROM sets WHERE exercise_id = ? ORDER BY id DESC LIMIT ?')
@@ -100,10 +117,12 @@ function buildServer(db: DB, agent: Agent, log: FastifyInstance['log']): McpServ
           weight_lb: { ...setSchema.weight_lb, description: 'Pounds. For bodyweight exercises, only the added weight.' },
         }),
       },
-      date: { type: 'string', description: "YYYY-MM-DD in the user's own timezone. Only for sets done on another day: leave it out for today." },
+      date: dateSchema,
       repeat: { type: 'boolean', description: 'Only set to true to log the same sets again after being told they were just saved' },
-    }, ['exercise', 'sets']), false, ({ exercise, sets, date, repeat }) => {
+    }, ['exercise', 'sets']), false, ({ exercise, sets, date: sent, repeat }) => {
       const { id } = findExercise(exercise)
+      // Sets done today are saved with the time instead.
+      const date = sent === undefined || dayFor(sent) === todayIn(timeZone()) ? undefined : sent
       if (!repeat && isRepeat(id, sets, date)) {
         throw new LogError(409, 'You saved these same sets in the last 5 minutes, so nothing was saved now. ' +
           'If the user really did them again, call this again with repeat: true.')
@@ -111,21 +130,21 @@ function buildServer(db: DB, agent: Agent, log: FastifyInstance['log']): McpServ
       return { saved: logSets(db, userId, id, sets, { date, loggedBy: agent.name }).map(describeSet) }
     })
 
-  tool<{ date: string } & DayFields>('log_day',
+  tool<{ date?: string } & DayFields>('log_day',
     "Permanently saves body weight, calories eaten or calories burned for a day. Send only the values you were given: the rest can be added later, but saved ones can't be changed.",
     object({
-      date: { type: 'string', description: "YYYY-MM-DD in the user's own timezone. Ask if you don't know today's date there." },
+      date: dateSchema,
       weight_lb: { ...daySchema.weight_lb, description: 'Body weight in pounds' },
       calories_in: { ...daySchema.calories_in, description: 'Calories eaten' },
       calories_out: { ...daySchema.calories_out, description: 'Calories burned' },
-    }, ['date']), false, ({ date, ...values }) => ({ saved: logDay(db, userId, date, values) }))
+    }), false, ({ date, ...values }) => ({ saved: logDay(db, userId, dayFor(date), values) }))
 
-  tool<{ date: string; text: string }>('log_note',
+  tool<{ date?: string; text: string }>('log_note',
     "Adds to the note for a day, on a new line if it already has one. The result is the day's whole note.",
     object({
-      date: { type: 'string', description: "YYYY-MM-DD in the user's own timezone. Ask if you don't know today's date there." },
+      date: dateSchema,
       text: { type: 'string', minLength: 1, maxLength: MAX_NOTE, description: "The note, in the user's own words" },
-    }, ['date', 'text']), false, ({ date, text }) => ({ saved: addToNote(db, userId, date, text) }))
+    }, ['text']), false, ({ date, text }) => ({ saved: addToNote(db, userId, dayFor(date), text) }))
 
   tool<{ exercise?: string; limit?: number }>('recent_sets', 'Lists logged sets, newest first. Times are in UTC. Sets logged for another day have only a date.',
     object({ exercise: { ...exerciseName, description: 'Only this exercise. Exact name from list_exercises.' }, limit: limit(30) }), true,
@@ -151,12 +170,11 @@ function buildServer(db: DB, agent: Agent, log: FastifyInstance['log']): McpServ
     return [...tags, null].map((tag) => ({ tag, exercises: all.filter((e) => e.tag === tag).map((e) => e.name) }))
   })
 
-  tool<{ month: string; timezone: string }>('calendar',
-    "Shows a month by day: how many sets of each exercise, whether that day's plan was completed, and its note. Days with no sets or note are left out.",
+  tool<{ month?: string }>('calendar',
+    "Shows a month by day: how many sets of each exercise, whether that day's plan was completed, and its note. If it wasn't, plan_not_logged lists what's missing (for today, what's left), and plan_logged_too_late lists what was only added on a later day, which doesn't count. Days with no sets or note are left out, except today.",
     object({
-      month: { type: 'string', description: 'YYYY-MM' },
-      timezone: { type: 'string', description: "The user's timezone, like America/New_York. Ask if you don't know it." },
-    }, ['month', 'timezone']), true, ({ month, timezone }) => calendarMonth(db, userId, month, timezone))
+      month: { type: 'string', description: 'YYYY-MM. Leave it out for this month.' },
+    }), true, ({ month }) => calendarMonth(db, userId, timeZone(), month))
 
   return server
 }

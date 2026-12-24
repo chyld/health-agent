@@ -130,7 +130,8 @@ export function logDay(db: DB, userId: number, date: string, values: DayFields):
   const current = find.get(userId, date) as Day | undefined
   const saved = fields.filter((f) => (current?.[f] ?? null) !== null)
   if (saved.length) {
-    throw new LogError(409, `${saved.map((f) => `${dayLabels[f]} is already ${current![f]}`).join(', ')} for this day and can't be changed`)
+    throw new LogError(409, `${saved.map((f) => `${dayLabels[f]} is already ${current![f]}`).join(', ')} for this day and can't be changed` +
+      (saved.length < fields.length ? '. Nothing was saved, so send the rest on its own' : ''))
   }
   const { weight_lb = null, calories_in = null, calories_out = null } = { ...current, ...values }
   db.prepare(`

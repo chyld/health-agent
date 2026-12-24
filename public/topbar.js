@@ -2,11 +2,15 @@
 
 import { $, api, attempt } from './common.js'
 
-/** Shows who's logged in, and returns the session. */
+/** Shows who's logged in, and returns the session. Keeps the user's time zone up to date, for agents. */
 export async function loadUser() {
   const session = await api('GET', '/session')
   $('#username').textContent = session.username ?? ''
   $('#username').title = 'Profile'
+  const { timeZone } = Intl.DateTimeFormat().resolvedOptions()
+  if (session.username && timeZone && timeZone !== session.timezone) {
+    await api('PUT', '/timezone', { timezone: timeZone }).then(() => { session.timezone = timeZone }, () => {}) // tried again on the next page
+  }
   return session
 }
 

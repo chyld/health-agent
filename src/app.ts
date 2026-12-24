@@ -13,6 +13,7 @@ import { MAX_MEDIA_BYTES, mediaTypes, removeMedia, saveMedia, TooLargeError } fr
 import { getPlan, listPlans, savePlan } from './plan.ts'
 import { newPublicId, publicIdFrom } from './public-id.ts'
 import { tags, type Tag } from './tags.ts'
+import { isTimeZone } from './timezone.ts'
 
 declare module 'fastify' {
   interface FastifyRequest { user: User }
@@ -92,10 +93,14 @@ export async function buildApp(db: DB, options: { mediaDir: string; logger?: boo
   app.get('/tags', (_req, reply) => reply.sendFile('tags.html'))
   app.get('/exercises/:ref', (_req, reply) => reply.sendFile('exercise.html'))
 
-  app.get('/api/session', async (req) => ({
-    username: sessionUser(db, req.cookies[COOKIE])?.username ?? null,
-    has_users: db.prepare('SELECT 1 FROM users LIMIT 1').get() !== undefined,
-  }))
+  app.get('/api/session', async (req) => {
+    const user = sessionUser(db, req.cookies[COOKIE])
+    return {
+      username: user?.username ?? null,
+      timezone: user?.timezone ?? null,
+      has_users: db.prepare('SELECT 1 FROM users LIMIT 1').get() !== undefined,
+    }
+  })
 
   app.post<{ Body: { username: string; password: string } }>('/api/login', {
     ...body(['username', 'password'], {
@@ -228,6 +233,13 @@ export async function buildApp(db: DB, options: { mediaDir: string; logger?: boo
       return reply.header('Cache-Control', 'private, no-cache')
         .sendFile(media.file, mediaDir, { cacheControl: false })
     })
+
+    api.put<{ Body: { timezone: string } }>('/timezone', body(['timezone'], { timezone: { type: 'string', maxLength: 100 } }),
+      async (req, reply) => {
+        if (!isTimeZone(req.body.timezone)) return reply.code(400).send({ message: 'Unknown time zone' })
+        db.prepare('UPDATE users SET timezone = ? WHERE id = ?').run(req.body.timezone, req.user.id)
+        return reply.code(204).send()
+      })
 
     api.get('/agents', async (req) => listAgents(db, req.user.id))
 
