@@ -25,6 +25,7 @@ function user(args: string[], input = '') {
 test('manages users', async () => {
   assert.match(user(['list']).out, /No users yet/)
   assert.equal(user(['add', 'ann'], 'password1\npassword1\n').code, 0)
+  assert.equal(db.prepare('SELECT count(*) AS n FROM tags').get()!.n, 7)
   assert.match(user(['add', 'ANN'], 'password1\npassword1\n').out, /already taken/)
   assert.match(user(['add', 'bob'], 'short\nshort\n').out, /at least 8/)
   assert.match(user(['add', 'bob'], 'password1\npassword2\n').out, /don't match/)

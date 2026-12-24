@@ -64,23 +64,53 @@ const migrations = [
     CHECK (coalesce(weight_lb, calories_in, calories_out) IS NOT NULL)
   ) STRICT;
   `,
+  // Also gives existing users the starter tags. New users get them from addStarterTags.
+  `
+  CREATE TABLE tags (
+    id INTEGER PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    color TEXT NOT NULL,
+    UNIQUE (user_id, name)
+  ) STRICT;
+
+  CREATE TABLE exercise_tags (
+    exercise_id INTEGER NOT NULL REFERENCES exercises(id) ON DELETE CASCADE,
+    tag_id INTEGER NOT NULL REFERENCES tags(id) ON DELETE CASCADE,
+    PRIMARY KEY (exercise_id, tag_id)
+  ) STRICT;
+  CREATE INDEX exercise_tags_tag ON exercise_tags(tag_id);
+
+  WITH starter (name, color) AS (VALUES
+    ('strength', 'red'), ('upper', 'orange'), ('lower', 'blue'), ('core', 'purple'),
+    ('cardio', 'green'), ('yoga', 'teal'), ('stretch', 'pink'))
+  INSERT INTO tags (user_id, name, color) SELECT users.id, starter.name, starter.color FROM users, starter;
+  `,
 ]
 
 export function openDb(path: string): DB {
   const db = new DatabaseSync(path)
   // The CLI and the server open the same file, so wait for locks rather than fail.
   db.exec('PRAGMA busy_timeout = 5000; PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;')
-  db.exec('BEGIN IMMEDIATE')
-  try {
+  transaction(db, () => {
     const { user_version } = db.prepare('PRAGMA user_version').get() as { user_version: number }
     for (const sql of migrations.slice(user_version)) db.exec(sql)
     db.exec(`PRAGMA user_version = ${migrations.length}`)
+  })
+  return db
+}
+
+/** Runs fn in a transaction. It must not be async, or other requests could join in. */
+export function transaction<T>(db: DB, fn: () => T): T {
+  db.exec('BEGIN IMMEDIATE')
+  try {
+    const result = fn()
     db.exec('COMMIT')
+    return result
   } catch (err) {
     db.exec('ROLLBACK')
     throw err
   }
-  return db
 }
 
 export function isUniqueViolation(err: unknown): boolean {

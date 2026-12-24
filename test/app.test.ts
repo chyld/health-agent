@@ -46,7 +46,8 @@ test('data routes need a session, and expired sessions do not count', async () =
   const { app, db, as } = await setup()
   for (const [method, url] of [['GET', '/api/exercises'], ['POST', '/api/exercises'], ['PATCH', '/api/exercises/1'],
     ['GET', '/api/sets'], ['POST', '/api/sets'], ['DELETE', '/api/sets/1'],
-    ['GET', '/api/tables'], ['POST', '/api/exercises/1/media'], ['GET', '/api/days'], ['PATCH', '/api/days/2026-01-01'], ['DELETE', '/api/days/2026-01-01'],
+    ['GET', '/api/tables'], ['POST', '/api/exercises/1/media'], ['GET', '/api/tags'], ['POST', '/api/tags'], ['PATCH', '/api/tags/1'], ['DELETE', '/api/tags/1'],
+    ['GET', '/api/days'], ['PATCH', '/api/days/2026-01-01'], ['DELETE', '/api/days/2026-01-01'],
     ['GET', '/api/media/1'], ['DELETE', '/api/media/1']] as const) {
     assert.equal((await app.inject({ method, url })).statusCode, 401, `${method} ${url}`)
   }
@@ -159,10 +160,11 @@ test('tables shows raw rows for the logged-in user only', async () => {
   await ann('POST', '/sets', { exercise_id: id, weight_lb: 225, reps: 5 })
 
   const tables = (await ann('GET', '/tables')).body
-  assert.deepEqual(tables.map((t: any) => [t.name, t.total, t.rows.length]), [['days', 0, 0], ['exercises', 1, 1], ['media', 0, 0], ['sets', 1, 1]])
-  assert.equal(tables[3].rows[0].weight_lb, 225)
+  assert.deepEqual(tables.map((t: any) => [t.name, t.total, t.rows.length]), [['days', 0, 0], ['exercises', 1, 1], ['media', 0, 0],
+    ['tags', 0, 0], ['exercise_tags', 0, 0], ['sets', 1, 1]])
+  assert.equal(tables[5].rows[0].weight_lb, 225)
   assert.deepEqual(tables[1].columns[0], { name: 'id', type: 'INTEGER' })
-  assert.deepEqual((await bob('GET', '/tables')).body.map((t: any) => t.total), [0, 0, 0, 0])
+  assert.deepEqual((await bob('GET', '/tables')).body.map((t: any) => t.total), [0, 0, 0, 0, 0, 0])
 })
 
 test('exercises have a description', async () => {
@@ -244,4 +246,37 @@ test('days: partial updates merge, null clears, and users are separate', async (
   }
   assert.equal((await ann('DELETE', url)).status, 204)
   assert.equal((await ann('GET', '/days')).body.length, 1)
+})
+
+test('tags: create, color, attach, rename, delete, and keep private', async () => {
+  const { as } = await setup()
+  const ann = await as('ann')
+  const bob = await as('bob')
+  const lower = (await ann('POST', '/tags', { name: ' Lower  Body ' })).body
+  assert.deepEqual([lower.name, lower.color], ['lower body', 'red'])
+  const strength = (await ann('POST', '/tags', { name: 'strength' })).body
+  assert.equal(strength.color, 'orange', 'picks an unused color')
+  assert.equal((await ann('POST', '/tags', { name: 'STRENGTH' })).status, 409)
+  assert.equal((await ann('POST', '/tags', { name: 'x', color: 'beige' })).status, 400)
+  const bobs = (await bob('POST', '/tags', { name: 'strength' })).body
+
+  const squat = (await ann('POST', '/exercises', { name: 'Squat', kind: 'reps', tag_ids: [strength.id, lower.id] })).body
+  assert.deepEqual(squat.tag_ids, [lower.id, strength.id])
+  const url = `/exercises/${squat.id}`
+  assert.deepEqual((await ann('PATCH', url, { name: 'Back Squat' })).body.tag_ids, [lower.id, strength.id])
+
+  // Someone else's tag is refused, and nothing else in the request is applied.
+  assert.equal((await ann('PATCH', url, { name: 'Changed', tag_ids: [bobs.id] })).status, 400)
+  assert.equal((await ann('POST', '/exercises', { name: 'Other', kind: 'reps', tag_ids: [bobs.id] })).status, 400)
+  const after = (await ann('GET', '/exercises')).body
+  assert.deepEqual(after.map((e: any) => [e.name, e.tag_ids]), [['Back Squat', [lower.id, strength.id]]])
+  assert.equal((await bob('PATCH', `/tags/${lower.id}`, { color: 'blue' })).status, 404)
+  assert.equal((await bob('DELETE', `/tags/${lower.id}`)).status, 404)
+
+  assert.deepEqual((await ann('PATCH', `/tags/${lower.id}`, { name: 'Legs', color: 'blue' })).body,
+    { id: lower.id, name: 'legs', color: 'blue', exercise_count: 1 })
+  assert.equal((await ann('PATCH', `/tags/${lower.id}`, { name: 'strength' })).status, 409)
+  assert.equal((await ann('DELETE', `/tags/${strength.id}`)).status, 204)
+  assert.deepEqual((await ann('GET', '/exercises')).body[0].tag_ids, [lower.id])
+  assert.deepEqual((await ann('PATCH', url, { tag_ids: [] })).body.tag_ids, [])
 })

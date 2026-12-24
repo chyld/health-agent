@@ -1,4 +1,4 @@
-import { $, api, attempt, confirmButton, el, kinds, mediaElement, onSubmit } from './common.js'
+import { $, api, attempt, confirmButton, el, hasTags, kinds, mediaElement, onSubmit, tagToggles } from './common.js'
 
 const inputs = {
   weight_lb: { label: 'Weight (lb)', step: 'any', required: true },
@@ -11,6 +11,7 @@ const inputs = {
 
 let exercises = []
 let sets = []
+const filter = new Set() // ids of the tags being filtered by
 let more = false
 
 // ---- Views
@@ -22,13 +23,17 @@ function showLogin(hasUsers) {
 }
 
 async function showApp(username) {
-  const [allExercises, page] = await Promise.all([api('GET', '/exercises'), api('GET', '/sets')])
+  const [allExercises, tags, page] = await Promise.all([
+    api('GET', '/exercises'), api('GET', '/tags'), api('GET', '/sets')])
   exercises = allExercises
   sets = page.sets
   more = page.more
   $('#username').textContent = username
   $('#login-view').hidden = true
   $('#app-view').hidden = false
+  // Only offer tags that would find something to log.
+  const useful = tags.filter((t) => exercises.some((e) => !e.archived_at && e.tag_ids.includes(t.id)))
+  $('#tag-filter').replaceChildren(...tagToggles(useful, filter, renderPicker))
   renderPicker()
   renderHistory()
 }
@@ -46,11 +51,18 @@ const exerciseSelect = setForm.elements.exercise_id
 
 function renderPicker() {
   const active = exercises.filter((e) => !e.archived_at)
-  exerciseSelect.replaceChildren(...active.map((e) => new Option(e.name, e.id)))
+  const matching = active.filter((e) => hasTags(e, filter))
+  const previous = exerciseSelect.value
+  exerciseSelect.replaceChildren(...matching.map((e) => new Option(e.name, e.id)))
+  if (!matching.length) exerciseSelect.append(new Option('No exercises have all of these tags', ''))
+  if (matching.some((e) => String(e.id) === previous)) exerciseSelect.value = previous
   $('#set-form').hidden = !active.length
   $('#no-exercises').hidden = active.length > 0
-  renderFields()
-  renderHowTo()
+  // Leave typed values alone if the exercise hasn't changed.
+  if (exerciseSelect.value !== previous) {
+    renderFields()
+    renderHowTo()
+  }
 }
 
 function renderFields() {

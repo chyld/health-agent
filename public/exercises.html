@@ -28,12 +28,20 @@
         <label>Type <select name="kind"></select></label>
         <label>Description <textarea name="description" maxlength="5000" rows="3"></textarea></label>
         <label>Photos and videos <input name="files" type="file" multiple></label>
+        <div id="new-tags"></div>
         <button>Add exercise</button>
         <p class="error" role="alert"></p>
       </form>
     </details>
 
-    <p id="empty" hidden>No exercises to show yet.</p>
+    <details id="tag-manager">
+      <summary>Edit tags</summary>
+      <p class="error" id="tag-error" role="alert"></p>
+      <ul id="tag-list"></ul>
+    </details>
+
+    <div class="tags" id="tag-filter" role="group" aria-label="Filter by tag"></div>
+    <p id="empty" hidden></p>
     <ul class="cards" id="active"></ul>
 
     <details id="archived-section" hidden>

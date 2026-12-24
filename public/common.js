@@ -71,9 +71,27 @@ export function confirmButton(label, ariaLabel, errorBox, action) {
 export function onSubmit(form, action) {
   form.addEventListener('submit', (event) => {
     event.preventDefault()
-    attempt($('button', form), $('.error', form), () => action(new FormData(form)))
+    attempt($('button:not([type=button])', form), $('.error', form), () => action(new FormData(form)))
   })
 }
+
+export const tagChip = (tag) => el('span', { className: `tag tag-${tag.color}` }, tag.name)
+
+/** Buttons that switch tags on and off in the selected Set of tag ids. */
+export function tagToggles(tags, selected, onChange = () => {}) {
+  return tags.map((tag) => {
+    const on = () => String(selected.has(tag.id))
+    const button = el('button', { type: 'button', className: `tag tag-${tag.color}`, ariaPressed: on() }, tag.name)
+    button.addEventListener('click', () => {
+      if (!selected.delete(tag.id)) selected.add(tag.id)
+      button.ariaPressed = on()
+      onChange()
+    })
+    return button
+  })
+}
+
+export const hasTags = (exercise, selected) => [...selected].every((id) => exercise.tag_ids.includes(id))
 
 export function mediaElement(exercise, media, index) {
   const src = `/api/media/${media.id}`
