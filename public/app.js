@@ -12,11 +12,12 @@ const inputs = {
 
 let exercises = []
 const filter = new Set() // ids of the tags being filtered by
-const history = createHistory()
+const history = createHistory({ onChange: renderWeek })
 
 // ---- Views
 
 function showLogin(hasUsers) {
+  $('.topbar').hidden = true
   $('#app-view').hidden = true
   $('#login-view').hidden = false
   $('#no-users').hidden = hasUsers
@@ -27,6 +28,7 @@ async function showApp(username) {
   exercises = allExercises
   $('#username').textContent = username
   $('#login-view').hidden = true
+  $('.topbar').hidden = false
   $('#app-view').hidden = false
   // Only offer tags that would find something to log.
   const useful = tags.filter((t) => exercises.some((e) => !e.hidden_at && e.tag_ids.includes(t.id)))
@@ -102,7 +104,35 @@ onSubmit(setForm, async (data) => {
     if (!body.duration_seconds) throw new Error('Enter a time')
   }
   history.add(await api('POST', '/sets', body))
+  const button = $('.primary', setForm)
+  button.textContent = 'Logged'
+  setTimeout(() => { button.textContent = 'Log set' }, 1200)
 })
+
+// ---- Last 7 days
+
+/** A bar for each of the last 7 days, sized by how many sets were logged. */
+function renderWeek(sets) {
+  const days = Array.from({ length: 7 }, (_, i) => {
+    const date = new Date()
+    date.setDate(date.getDate() - 6 + i)
+    return { date, count: sets.filter((s) => new Date(s.performed_at).toDateString() === date.toDateString()).length }
+  })
+  const most = Math.max(...days.map((d) => d.count))
+  const total = days.reduce((sum, d) => sum + d.count, 0)
+  const active = days.filter((d) => d.count).length
+  $('#week').hidden = !total
+  $('#week-total').replaceChildren(el('strong', {}, String(total)),
+    ` ${total === 1 ? 'set' : 'sets'} on ${active} of the last 7 days`)
+  $('#week-days').replaceChildren(...days.map(({ date, count }) => {
+    const bar = el('span', { className: 'bar' })
+    bar.style.setProperty('--size', count / most || 0)
+    const label = `${date.toLocaleDateString(undefined, { weekday: 'long' })}: ${count} ${count === 1 ? 'set' : 'sets'}`
+    return el('li', { title: label }, bar,
+      el('span', { ariaHidden: 'true' }, date.toLocaleDateString(undefined, { weekday: 'narrow' })),
+      el('span', { className: 'sr-only' }, label))
+  }))
+}
 
 // ---- Session
 

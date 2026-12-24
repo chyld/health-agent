@@ -2,26 +2,28 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Exercises</title>
   <link rel="icon" href="/icon.svg">
   <link rel="stylesheet" href="/style.css">
   <script type="module" src="/exercises.js"></script>
 </head>
 <body>
-  <main class="wide">
-    <header>
-      <h1>Exercises</h1>
-    </header>
+  <header class="topbar">
+    <a class="brand" href="/"><img src="/icon.svg" alt="">Exercise tracker</a>
     <nav aria-label="Pages">
-      <a href="/">Log</a>
-      <a href="/daily">Daily</a>
-      <a href="/exercises" aria-current="page">Exercises</a>
-      <a href="/tables">Tables</a>
+      <a class="nav-log" href="/">Log</a>
+      <a class="nav-daily" href="/daily">Daily</a>
+      <a class="nav-exercises" href="/exercises" aria-current="page">Exercises</a>
+      <a class="nav-tables" href="/tables">Tables</a>
     </nav>
+  </header>
+
+  <main class="wide">
+    <h1>Exercises</h1>
     <p class="error" id="page-error" role="alert"></p>
 
-    <details id="add">
+    <details class="panel" id="add">
       <summary>Add an exercise</summary>
       <form id="exercise-form">
         <label>New exercise <input name="name" maxlength="100" placeholder="Bench Press" autocomplete="off" required></label>
@@ -29,12 +31,12 @@
         <label>Description <textarea name="description" maxlength="5000" rows="3"></textarea></label>
         <label>Photos and videos <input name="files" type="file" multiple></label>
         <div id="new-tags"></div>
-        <button>Add exercise</button>
+        <button class="primary">Add exercise</button>
         <p class="error" role="alert"></p>
       </form>
     </details>
 
-    <details id="tag-manager">
+    <details class="panel" id="tag-manager">
       <summary>Edit tags</summary>
       <p class="error" id="tag-error" role="alert"></p>
       <ul id="tag-list"></ul>

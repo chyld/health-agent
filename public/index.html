@@ -2,14 +2,29 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Exercise tracker</title>
-  <link rel="icon" href="icon.svg">
-  <link rel="stylesheet" href="style.css">
-  <script type="module" src="app.js"></script>
+  <link rel="icon" href="/icon.svg">
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
 </head>
 <body>
+  <header class="topbar">
+    <a class="brand" href="/"><img src="/icon.svg" alt="">Exercise tracker</a>
+    <nav aria-label="Pages">
+      <a class="nav-log" href="/" aria-current="page">Log</a>
+      <a class="nav-daily" href="/daily">Daily</a>
+      <a class="nav-exercises" href="/exercises">Exercises</a>
+      <a class="nav-tables" href="/tables">Tables</a>
+    </nav>
+  </header>
+
   <main id="login-view" hidden>
+    <svg class="barbell" viewBox="0 0 320 120" aria-hidden="true">
+      <rect class="bar" x="10" y="56" width="300" height="8" rx="4"/>
+      <g class="left"><rect class="red" x="78" y="8" width="18" height="104" rx="6"/><rect class="blue" x="57" y="18" width="16" height="84" rx="6"/><rect class="yellow" x="39" y="30" width="13" height="60" rx="5"/><rect class="green" x="24" y="40" width="10" height="40" rx="4"/></g>
+      <g class="right"><rect class="red" x="224" y="8" width="18" height="104" rx="6"/><rect class="blue" x="247" y="18" width="16" height="84" rx="6"/><rect class="yellow" x="268" y="30" width="13" height="60" rx="5"/><rect class="green" x="286" y="40" width="10" height="40" rx="4"/></g>
+    </svg>
     <h1>Exercise tracker</h1>
     <p id="no-users" hidden>No users yet. Create one from the project folder:
       <code>docker compose exec app user add yourname</code></p>
@@ -22,17 +37,11 @@
   </main>
 
   <main id="app-view" hidden>
-    <header>
-      <h1>Exercise tracker</h1>
+    <div class="title">
+      <h1>Log a set</h1>
       <span id="username"></span>
       <button id="logout">Log out</button>
-    </header>
-    <nav aria-label="Pages">
-      <a href="/" aria-current="page">Log</a>
-      <a href="/daily">Daily</a>
-      <a href="/exercises">Exercises</a>
-      <a href="/tables">Tables</a>
-    </nav>
+    </div>
 
     <p id="no-exercises" hidden>No exercises to log. <a href="/exercises">Add or show one</a> to get started.</p>
 
@@ -48,6 +57,11 @@
       <button class="primary">Log set</button>
       <p class="error" role="alert"></p>
     </form>
+
+    <section id="week" aria-label="Last 7 days" hidden>
+      <p id="week-total"></p>
+      <ol id="week-days"></ol>
+    </section>
 
     <section aria-label="History">
       <p class="error" id="history-error" role="alert"></p>

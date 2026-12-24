@@ -24,12 +24,15 @@ function render() {
 function card(exercise) {
   const photo = exercise.media.find((m) => m.type.startsWith('image/'))
   const count = `${exercise.set_count} ${exercise.set_count === 1 ? 'set' : 'sets'} logged`
-  return el('li', { className: 'card' },
-    ...(photo ? [el('img', { src: `/api/media/${photo.id}`, alt: '', loading: 'lazy' })] : []),
+  const own = tags.filter((t) => exercise.tag_ids.includes(t.id))
+  // The first tag's color tints the card.
+  return el('li', { className: `card ${own.length ? `tag-${own[0].color}` : ''}` },
+    photo ? el('img', { src: `/api/media/${photo.id}`, alt: '', loading: 'lazy' })
+      : el('span', { className: 'initial', ariaHidden: 'true' }, [...exercise.name][0]),
     el('div', {},
       el('h2', {}, el('a', { href: exercisePath(exercise.name, exercise.public_id) }, exercise.name)),
       el('small', {}, `${kinds[exercise.kind].label}, ${count}`)),
-    el('div', { className: 'tags' }, ...tags.filter((t) => exercise.tag_ids.includes(t.id)).map(tagChip)))
+    el('div', { className: 'tags' }, ...own.map(tagChip)))
 }
 
 // ---- Tags

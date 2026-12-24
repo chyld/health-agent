@@ -2,23 +2,25 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Exercise</title>
   <link rel="icon" href="/icon.svg">
   <link rel="stylesheet" href="/style.css">
   <script type="module" src="/exercise.js"></script>
 </head>
 <body>
-  <main>
-    <header>
-      <h1 id="name">Exercise</h1>
-    </header>
+  <header class="topbar">
+    <a class="brand" href="/"><img src="/icon.svg" alt="">Exercise tracker</a>
     <nav aria-label="Pages">
-      <a href="/">Log</a>
-      <a href="/daily">Daily</a>
-      <a href="/exercises" aria-current="true">Exercises</a>
-      <a href="/tables">Tables</a>
+      <a class="nav-log" href="/">Log</a>
+      <a class="nav-daily" href="/daily">Daily</a>
+      <a class="nav-exercises" href="/exercises" aria-current="true">Exercises</a>
+      <a class="nav-tables" href="/tables">Tables</a>
     </nav>
+  </header>
+
+  <main>
+    <h1 id="name">Exercise</h1>
     <p class="error" id="page-error" role="alert"></p>
 
     <div id="details" hidden>

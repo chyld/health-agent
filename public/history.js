@@ -18,7 +18,7 @@ function describe(set) {
 }
 
 /** Without an exerciseId, shows every exercise's sets and names each one. */
-export function createHistory({ exerciseId, onDelete = () => {} } = {}) {
+export function createHistory({ exerciseId, onDelete = () => {}, onChange = () => {} } = {}) {
   const errorBox = $('#history-error')
   let sets = []
   let more = false
@@ -36,6 +36,7 @@ export function createHistory({ exerciseId, onDelete = () => {} } = {}) {
   function add(set) {
     sets.unshift(set)
     render()
+    $('#history li').classList.add('new')
   }
 
   function render() {
@@ -55,6 +56,7 @@ export function createHistory({ exerciseId, onDelete = () => {} } = {}) {
     }
     if (!sets.length) history.append(el('p', {}, 'No sets logged yet.'))
     $('#older').hidden = !more
+    onChange(sets)
   }
 
   function row(set, date) {
