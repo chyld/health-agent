@@ -9,16 +9,16 @@ export const agentNameRule = 'Agent names can use letters, numbers, dots, dashes
 
 const hashToken = (token: string) => createHash('sha256').update(token).digest('hex')
 
-export type AgentInfo = { id: number; name: string; created_at: string; last_used_at: string | null }
+export type AgentInfo = { id: number; name: string; created_at: string; last_used_at: string | null; token: string | null }
 
 export const listAgents = (db: DB, userId: number) =>
-  db.prepare('SELECT id, name, created_at, last_used_at FROM agents WHERE user_id = ? ORDER BY id').all(userId) as AgentInfo[]
+  db.prepare('SELECT id, name, created_at, last_used_at, token FROM agents WHERE user_id = ? ORDER BY id').all(userId) as AgentInfo[]
 
-/** Returns the token, which can't be shown again: only its hash is stored. */
+/** Returns the agent's token. */
 export function addAgent(db: DB, userId: number, name: string): string {
   const token = `ext_${randomBytes(32).toString('base64url')}`
-  db.prepare('INSERT INTO agents (user_id, name, token_hash, created_at) VALUES (?, ?, ?, ?)')
-    .run(userId, name, hashToken(token), new Date().toISOString())
+  db.prepare('INSERT INTO agents (user_id, name, token, token_hash, created_at) VALUES (?, ?, ?, ?, ?)')
+    .run(userId, name, token, hashToken(token), new Date().toISOString())
   return token
 }
 

@@ -26,20 +26,13 @@
 
     <form id="agent-form">
       <h2>Agent tokens</h2>
-      <p class="hint">A token lets an AI agent, like Grok, read your log and add to it. Create one for each agent.</p>
+      <p class="hint">A token lets an AI agent, like Grok, read your log and add to it. Create one for each agent, and keep it private.</p>
       <div class="add-agent">
         <label>Agent name <input name="name" maxlength="50" placeholder="grok" autocomplete="off" autocapitalize="none" required></label>
         <button class="primary">Create token</button>
       </div>
       <p class="error" role="alert"></p>
     </form>
-
-    <section id="new-token" aria-labelledby="new-token-title" tabindex="-1" hidden>
-      <h2 id="new-token-title"></h2>
-      <p class="hint">Copy the token now. It won't be shown again. Anyone who has it can read your log and add to it.</p>
-      <div id="copy-fields"></div>
-      <button type="button" id="done">Done</button>
-    </section>
 
     <section aria-label="Your agents">
       <p class="error" id="agent-error" role="alert"></p>

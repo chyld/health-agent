@@ -276,13 +276,12 @@ export async function buildApp(db: DB, options: { mediaDir: string; logger?: boo
 
     api.get('/agents', async (req) => listAgents(db, req.user.id))
 
-    // The only response that includes the token.
     api.post<{ Body: { name: string } }>('/agents', body(['name'], { name }), async (req, reply) => {
       const agentName = req.body.name.trim()
       if (!agentNamePattern.test(agentName)) return reply.code(400).send({ message: agentNameRule })
       try {
-        const token = addAgent(db, req.user.id, agentName)
-        return reply.code(201).send({ ...listAgents(db, req.user.id).at(-1), token })
+        addAgent(db, req.user.id, agentName)
+        return reply.code(201).send(listAgents(db, req.user.id).at(-1))
       } catch (err) {
         if (isUniqueViolation(err)) return reply.code(409).send({ message: 'You already have an agent with that name' })
         throw err

@@ -108,6 +108,8 @@ const migrations: (string | ((db: DB) => void))[] = [
   ) STRICT;
   ALTER TABLE sets ADD COLUMN logged_by TEXT;
   `,
+  // Kept so the profile page can always show it. NULL for agents created before this.
+  'ALTER TABLE agents ADD COLUMN token TEXT',
 ]
 
 export function openDb(path: string): DB {

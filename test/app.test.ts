@@ -281,7 +281,7 @@ test('tags: create, color, attach, rename, and keep private', async () => {
   assert.deepEqual((await ann('PATCH', url, { tag_ids: [] })).body.tag_ids, [])
 })
 
-test('agents: create a token once, list, remove, and keep private', async () => {
+test('agents: create a token, list, remove, and keep private', async () => {
   const { app, as } = await setup()
   const ann = await as('ann')
   const bob = await as('bob')
@@ -293,8 +293,7 @@ test('agents: create a token once, list, remove, and keep private', async () => 
 
   assert.equal((await ann('POST', '/agents', { name: 'Grok' })).status, 409)
   assert.equal((await ann('POST', '/agents', { name: 'two words' })).status, 400)
-  const [listed, ...others] = (await ann('GET', '/agents')).body
-  assert.deepEqual([Object.keys(listed), others], [['id', 'name', 'created_at', 'last_used_at'], []], 'never lists the token')
+  assert.deepEqual((await ann('GET', '/agents')).body.map((a: any) => [a.name, a.token]), [['grok', body.token]])
 
   assert.deepEqual((await bob('GET', '/agents')).body, [])
   assert.equal((await bob('DELETE', `/agents/${body.id}`)).status, 404)

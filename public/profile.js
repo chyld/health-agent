@@ -15,11 +15,16 @@ function agentRow(agent) {
   const remove = confirmButton('Remove', `Remove ${agent.name}`, $('#agent-error'), async () => {
     await api('DELETE', `/agents/${agent.id}`)
     agents = agents.filter((a) => a !== agent)
-    if ($('#new-token').dataset.agent === String(agent.id)) hideToken()
     render()
   })
-  return el('li', {}, el('span', { className: 'name' }, el('b', {}, agent.name),
-    el('small', {}, `Created ${formatDate(agent.created_at)}, ${used}`)), remove)
+  const fields = agent.token
+    ? [copyField('Server URL', `${location.origin}/mcp`), copyField('Token', agent.token),
+      copyField('Authorization header', `Bearer ${agent.token}`)]
+    : [el('p', { className: 'hint' }, "This token was created before tokens were kept, so it can't be shown. It still works. To get one you can see, remove this agent and create it again.")]
+  return el('li', {},
+    el('div', { className: 'agent' }, el('span', { className: 'name' }, el('h2', {}, agent.name),
+      el('small', {}, `Created ${formatDate(agent.created_at)}, ${used}`)), remove),
+    ...fields)
 }
 
 function copyField(label, value) {
@@ -38,36 +43,16 @@ function copyField(label, value) {
   return el('div', { className: 'copy' }, el('label', {}, label, input), copy)
 }
 
-function showToken({ id, name, token }) {
-  $('#new-token').dataset.agent = id
-  $('#new-token-title').textContent = `Connect ${name}`
-  $('#copy-fields').replaceChildren(
-    copyField('Token', token),
-    copyField('Server URL', `${location.origin}/mcp`),
-    copyField('Authorization header', `Bearer ${token}`))
-  $('#new-token').hidden = false
-  $('#new-token').focus()
-}
-
-function hideToken() {
-  $('#new-token').hidden = true
-  $('#copy-fields').replaceChildren()
-}
-
-$('#done').addEventListener('click', hideToken)
-
 onSubmit($('#agent-form'), async (data) => {
-  const { token, ...agent } = await api('POST', '/agents', { name: data.get('name') })
-  agents.push(agent)
+  agents.unshift(await api('POST', '/agents', { name: data.get('name') }))
   $('#agent-form').reset()
   render()
-  showToken({ ...agent, token })
 })
 
 try {
   const { username } = await loadUser()
   if (username) $('#name').textContent = username
-  agents = await api('GET', '/agents')
+  agents = (await api('GET', '/agents')).reverse() // newest first
   render()
 } catch (err) {
   $('#agent-error').textContent = err.message

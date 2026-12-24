@@ -148,7 +148,7 @@ const commands: Record<string, { args: number; run: (...args: string[]) => void 
       const user = findUser(username)
       if (!agentNamePattern.test(agent)) throw new CliError(agentNameRule)
       const token = orTaken(agent, () => addAgent(db, user.id, agent))
-      console.log(`${agent} can now read and log ${user.username}'s exercises. Its token, which won't be shown again:\n\n${token}\n`)
+      console.log(`${agent} can now read and log ${user.username}'s exercises. Its token, also shown on their profile page:\n\n${token}\n`)
     },
   },
   'agent-list': {
