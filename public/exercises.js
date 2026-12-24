@@ -26,7 +26,7 @@ function card(exercise) {
   return el('li', { className: `card ${own.length ? `tag-${own[0].color}` : ''}` },
     photo ? el('img', { src: `/api/media/${photo.id}`, alt: '', loading: 'lazy' })
       : el('span', { className: 'initial', ariaHidden: 'true' }, [...exercise.name][0]),
-    el('div', {},
+    el('div', { className: 'name' },
       el('h2', {}, el('a', { href: exercisePath(exercise.name, exercise.public_id) }, exercise.name)),
       el('small', {}, `${kinds[exercise.kind].label}, ${count}`)),
     el('div', { className: 'tags' }, ...own.map(tagChip)))

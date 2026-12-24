@@ -21,14 +21,15 @@
     <span class="error" id="logout-error" role="alert"></span>
   </header>
 
-  <main class="wide">
-    <h1>Exercises</h1>
-    <p class="error" id="page-error" role="alert"></p>
-
-    <div class="actions">
-      <a class="button primary" href="/exercises/new">New exercise</a>
-      <a class="button" href="/tags">Edit tags</a>
+  <main class="wide compact">
+    <div class="page-head">
+      <h1>Exercises</h1>
+      <div class="actions">
+        <a class="button primary" href="/exercises/new">New exercise</a>
+        <a class="button" href="/tags">Edit tags</a>
+      </div>
     </div>
+    <p class="error" id="page-error" role="alert"></p>
 
     <div class="tags" id="tag-filter" role="group" aria-label="Filter by tag"></div>
     <p id="empty" hidden></p>

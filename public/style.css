@@ -209,31 +209,30 @@ button.tag[aria-pressed=true] { background: var(--c); color: light-dark(#fff, #1
 .agent { display: flex; align-items: center; gap: .5rem; }
 .confirm { color: var(--error); border-color: var(--error); }
 
-/* Exercise cards. --c, from the first tag's .tag-<color> class, colors the hover border and the initial shown without a photo. */
-.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap: 1rem; }
+/* Exercise cards: compact rows. --c, from the first tag's .tag-<color> class, colors the hover border and the initial shown without a photo. */
+.page-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; }
+.page-head h1 { font-size: 2rem; }
+.page-head .button { min-height: 2.4rem; padding: 0 .85rem; font-size: .9rem; }
+main.compact { gap: .85rem; padding-top: 1.25rem; }
+.compact #tag-filter .tag { min-height: 2rem; padding: 0 .75rem; font-size: .85rem; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 26rem), 1fr)); gap: .5rem; }
 .cards:empty { display: none; }
-.card { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: .7rem; align-content: start; padding: 0 0 1.1rem; overflow: hidden;
-  background: var(--panel);
-  border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); transition: transform .2s, border-color .2s; }
-.card:hover { transform: translateY(-4px); border-color: var(--c, var(--muted)); }
-.card > :not(img, .initial) { margin-inline: 1.1rem; }
-.card img, .initial { width: 100%; aspect-ratio: 4 / 3; }
+.card { position: relative; gap: .75rem; padding: .4rem .75rem .4rem .4rem; background: var(--panel);
+  border: 1px solid var(--line); border-radius: 10px; transition: border-color .2s; }
+.card:hover { border-color: var(--c, var(--muted)); }
+.card img, .initial { flex: none; width: 2.75rem; height: 2.75rem; border-radius: 7px; }
 .card img { display: block; object-fit: cover; background: var(--field); }
-.initial { display: grid; place-items: center; font-size: 7rem; line-height: 1; font-weight: 900; font-style: italic; text-transform: uppercase;
+.initial { display: grid; place-items: center; font-size: 1.4rem; line-height: 1; font-weight: 900; font-style: italic; text-transform: uppercase;
   color: var(--c, var(--muted)); background: color-mix(in srgb, var(--c, var(--muted)) 16%, var(--panel)); }
-.card h2 { margin: 0; font-size: 1.3rem; line-height: 1.15; font-weight: 900; font-style: italic; letter-spacing: -.02em; overflow-wrap: anywhere; }
-.card small { margin-top: .2rem; }
+.card h2 { margin: 0; font-size: 1rem; line-height: 1.2; font-weight: 800; font-style: italic; letter-spacing: -.01em; }
+.card small { font-size: .8rem; }
 .card a { color: var(--text); text-decoration: none; }
-.card a::after { content: ''; position: absolute; inset: 0; border-radius: var(--radius); } /* the whole card is the link */
+.card a::after { content: ''; position: absolute; inset: 0; border-radius: 10px; } /* the whole card is the link */
 .card a:focus-visible { outline: none; }
 .card:has(a:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
-@media (max-width: 52rem) {
-  .cards { grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr)); gap: .75rem; }
-  .card > :not(img, .initial) { margin-inline: .8rem; }
-  .card h2 { font-size: 1.1rem; }
-  .initial { font-size: 4.5rem; }
-}
-#hidden { margin-top: .9rem; }
+.card .tags { flex: 0 1 auto; max-width: 45%; justify-content: flex-end; gap: .25rem; }
+.card .tag { padding: .05rem .5rem; font-size: .75rem; }
+#hidden { margin-top: .6rem; }
 #hidden .card { opacity: .75; }
 
 /* An exercise's own page */
