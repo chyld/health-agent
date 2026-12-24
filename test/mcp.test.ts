@@ -5,6 +5,7 @@ import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/cli
 import { addAgent } from '../src/agents.ts'
 import { buildApp } from '../src/app.ts'
 import { openDb } from '../src/db.ts'
+import { listDays, listNotes, logDay, saveNote } from '../src/log.ts'
 import { todayIn } from '../src/timezone.ts'
 
 const db = openDb(':memory:')
@@ -25,7 +26,7 @@ db.exec(`
   INSERT INTO exercises (id, public_id, user_id, name, kind, tag, hidden_at) VALUES (10, 'x', 3, 'Run', 'reps', 'Cardio', NULL),
     (11, 'y', 3, 'Row', 'reps', 'Cardio', NULL), (12, 'z', 3, 'Gone', 'reps', NULL, '2026-11-01T12:00:00.000Z');
   INSERT INTO plans VALUES (3, '2026-11-02', '[11,10,12]'), (3, '2026-11-04', '[10]');
-  INSERT INTO notes VALUES (3, '2026-11-05', 'Rest');
+  INSERT INTO notes (user_id, date, text) VALUES (3, '2026-11-05', 'Rest');
   INSERT INTO sets (exercise_id, reps, performed_at, created_at) VALUES
     (10, 1, '2026-11-01T15:00:00.000Z', '2026-11-01T15:00:00.000Z'), (11, 1, '2026-11-02T15:00:00.000Z', '2026-11-02T15:00:00.000Z'),
     (10, 1, '2026-11-02T16:00:00.000Z', '2026-11-02T16:00:00.000Z'), (10, 1, '2026-11-03T03:00:00.000Z', '2026-11-03T03:00:00.000Z'),
@@ -121,9 +122,17 @@ test('logs a day once', async () => {
   assert.deepEqual((await call('recent_days')).ok, [{ date: '2026-12-01', weight_lb: 180.5, calories_in: 2000, calories_out: null }])
 })
 
+test('remembers who added to a day', async () => {
+  const { call } = await connect(grok)
+  logDay(db, 1, '2026-12-03', { weight_lb: 180 })
+  await call('log_day', { date: '2026-12-03', calories_in: 2000 })
+  await call('log_day', { date: '2026-12-03', calories_out: 2500 })
+  assert.deepEqual(listDays(db, 1).find((d) => d.date === '2026-12-03')!.logged_by, [null, 'grok'])
+})
+
 test('adds to notes without replacing them', async () => {
   const { call } = await connect(grok)
-  db.exec("INSERT INTO notes VALUES (1, '2026-12-01', 'Slept badly'), (2, '2026-12-01', 'Private')")
+  db.exec("INSERT INTO notes (user_id, date, text) VALUES (1, '2026-12-01', 'Slept badly'), (2, '2026-12-01', 'Private')")
   const both = { date: '2026-12-01', text: 'Slept badly\nKnee sore' }
   assert.deepEqual((await call('log_note', { date: '2026-12-01', text: ' Knee sore ' })).ok.saved, both)
   assert.deepEqual((await call('log_note', { date: '2026-12-01', text: 'Knee sore' })).ok.saved, both, 'a retry adds nothing')
@@ -131,6 +140,14 @@ test('adds to notes without replacing them', async () => {
   assert.match((await call('log_note', { date: '2026-12-01', text: '  ' })).error!, /empty/)
   assert.match((await call('log_note', { date: '2999-01-01', text: 'x' })).error!, /future/)
   assert.deepEqual((await call('recent_notes')).ok, [both])
+  // Who wrote it: the user first, then the agent. Then the user edits one the agent made.
+  assert.deepEqual(listNotes(db, 1)[0].logged_by, [null, 'grok'])
+  await call('log_note', { date: '2026-12-02', text: 'From grok' })
+  assert.deepEqual(listNotes(db, 1)[0].logged_by, ['grok'])
+  saveNote(db, 1, '2026-12-02', 'From grok')
+  assert.deepEqual(listNotes(db, 1)[0].logged_by, ['grok'], 'saving without a change adds nobody')
+  saveNote(db, 1, '2026-12-02', 'Edited')
+  assert.deepEqual(listNotes(db, 1)[0].logged_by, ['grok', null])
 })
 
 test('shows plans, tags and the calendar', async () => {

@@ -1,5 +1,5 @@
 import { $, api, asDate, asText, dateOf, el, today } from './common.js'
-import { createHistory } from './history.js'
+import { by, createHistory } from './history.js'
 import './topbar.js'
 
 // ---- Which history to show, from the end of the address
@@ -60,7 +60,7 @@ function row(day) {
   const net = day.calories_in === null || day.calories_out === null ? null : day.calories_in - day.calories_out
   const cell = (value, options) =>
     el('td', { className: 'number' }, value === null ? '–' : value.toLocaleString(undefined, options))
-  return el('tr', {}, el('td', {}, dateLabel(day)), cell(day.weight_lb), cell(day.calories_in), cell(day.calories_out),
+  return el('tr', {}, el('td', {}, dateLabel(day), el('small', {}, by(day.logged_by))), cell(day.weight_lb), cell(day.calories_in), cell(day.calories_out),
     cell(net, { signDisplay: 'exceptZero' }))
 }
 
@@ -75,8 +75,9 @@ async function loadDays() {
 
 async function loadNotes() {
   const notes = await api('GET', '/notes') // newest first
-  $('#notes').replaceChildren(...notes.map(({ date, text }) => el('li', {},
+  $('#notes').replaceChildren(...notes.map(({ date, text, logged_by }) => el('li', {},
     el('a', { href: `/notes?date=${date}`, ariaLabel: `Edit ${formatDate(date)}` }, formatDate(date)),
+    el('small', {}, by(logged_by)),
     el('p', {}, text))))
   $('#no-notes').hidden = notes.length > 0
 }

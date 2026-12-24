@@ -292,6 +292,7 @@ td.number { font-variant-numeric: tabular-nums; }
 #days th, #days td { padding: .4rem .7rem; }
 @media (max-width: 30rem) { #days table { font-size: .85rem; } #days th, #days td { padding: .4rem; } }
 #days td.number { font-weight: 700; }
+#days small { display: block; max-width: 16rem; white-space: normal; overflow-wrap: anywhere; color: var(--muted); }
 #days th:not(:first-child), #days td:not(:first-child) { text-align: right; }
 
 @media (prefers-reduced-motion: reduce) {

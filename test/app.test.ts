@@ -213,14 +213,14 @@ test('notes: one per day, editable, and private', async () => {
   const { as } = await setup()
   const ann = await as('ann')
   const bob = await as('bob')
-  assert.deepEqual((await ann('PUT', '/notes/2026-01-01', { text: ' Slept badly.\nLeft early. ' })).body, { date: '2026-01-01', text: 'Slept badly.\nLeft early.' })
+  assert.deepEqual((await ann('PUT', '/notes/2026-01-01', { text: ' Slept badly.\nLeft early. ' })).body, { date: '2026-01-01', text: 'Slept badly.\nLeft early.', logged_by: [null] })
   await ann('PUT', '/notes/2026-01-02', { text: 'Better' })
   await ann('PUT', '/notes/2026-01-01', { text: 'Tired' })
   await bob('PUT', '/notes/2026-01-01', { text: "Bob's" })
-  assert.deepEqual((await ann('GET', '/notes')).body, [{ date: '2026-01-02', text: 'Better' }, { date: '2026-01-01', text: 'Tired' }])
+  assert.deepEqual((await ann('GET', '/notes')).body, [{ date: '2026-01-02', text: 'Better', logged_by: [null] }, { date: '2026-01-01', text: 'Tired', logged_by: [null] }])
   await ann('PUT', '/notes/2026-01-02', { text: ' ' })
-  assert.deepEqual((await ann('GET', '/notes')).body, [{ date: '2026-01-01', text: 'Tired' }])
-  assert.deepEqual((await bob('GET', '/notes')).body, [{ date: '2026-01-01', text: "Bob's" }])
+  assert.deepEqual((await ann('GET', '/notes')).body, [{ date: '2026-01-01', text: 'Tired', logged_by: [null] }])
+  assert.deepEqual((await bob('GET', '/notes')).body, [{ date: '2026-01-01', text: "Bob's", logged_by: [null] }])
   assert.equal((await ann('PUT', '/notes/2026-02-30', { text: 'x' })).status, 400)
   assert.equal((await ann('PUT', '/notes/2999-01-01', { text: 'x' })).status, 400)
   assert.equal((await ann('PUT', '/notes/2026-01-01', { text: 'x'.repeat(5001) })).status, 400)
@@ -331,15 +331,15 @@ test('days: blanks can be filled in, saved values are locked, and users are sepa
   const bob = await as('bob')
   const url = '/days/2026-12-23'
   assert.deepEqual((await ann('PATCH', url, { weight_lb: 180.4 })).body,
-    { date: '2026-12-23', weight_lb: 180.4, calories_in: null, calories_out: null })
+    { date: '2026-12-23', weight_lb: 180.4, calories_in: null, calories_out: null, logged_by: [null] })
   await ann('PATCH', url, { calories_in: 2200, calories_out: 0 })
   // One locked value refuses the whole request, and 0 counts as saved.
   await ann('PATCH', '/days/2026-12-22', { weight_lb: 181 })
   assert.equal((await ann('PATCH', '/days/2026-12-22', { weight_lb: 170, calories_in: 2000 })).status, 409)
   assert.equal((await ann('PATCH', url, { calories_out: 5 })).status, 409)
   assert.deepEqual((await ann('GET', '/days')).body, [
-    { date: '2026-12-23', weight_lb: 180.4, calories_in: 2200, calories_out: 0 },
-    { date: '2026-12-22', weight_lb: 181, calories_in: null, calories_out: null },
+    { date: '2026-12-23', weight_lb: 180.4, calories_in: 2200, calories_out: 0, logged_by: [null] },
+    { date: '2026-12-22', weight_lb: 181, calories_in: null, calories_out: null, logged_by: [null] },
   ])
   await ann('PATCH', '/days/2024-02-29', { calories_in: 1 })
   assert.deepEqual((await ann('GET', '/days')).body.map((d: any) => d.date), ['2026-12-23', '2026-12-22', '2024-02-29'])

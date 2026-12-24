@@ -11,7 +11,9 @@ export type LoggedSet = {
   reps: number | null; weight_lb: number | null; duration_seconds: number | null; distance_miles: number | null
   logged_by: string | null; created_at: string
 }
-export type Day = { date: string; weight_lb: number | null; calories_in: number | null; calories_out: number | null }
+/** Everyone who added to an entry: agents' names, and null for the user. */
+type LoggedBy = (string | null)[]
+export type Day = { date: string; weight_lb: number | null; calories_in: number | null; calories_out: number | null; logged_by: LoggedBy }
 
 export const fieldsFor: Record<Kind, { required: (keyof SetFields)[]; optional: (keyof SetFields)[] }> = {
   weight_reps: { required: ['weight_lb', 'reps'], optional: [] },
@@ -45,7 +47,11 @@ const SET = `
   SELECT sets.id, exercise_id, exercises.name AS exercise, public_id AS exercise_public_id, kind, performed_at,
     reps, weight_lb, duration_seconds, distance_miles, logged_by, created_at
   FROM sets JOIN exercises ON exercises.id = exercise_id WHERE user_id = ?`
-const DAY = 'SELECT date, weight_lb, calories_in, calories_out FROM days WHERE user_id = ?'
+const DAY = 'SELECT date, weight_lb, calories_in, calories_out, logged_by FROM days WHERE user_id = ?'
+
+const withNames = <T extends { logged_by: LoggedBy }>(row: object) =>
+  ({ ...row, logged_by: JSON.parse((row as { logged_by: string }).logged_by) }) as T
+const addName = (names: LoggedBy | undefined, name: string | null) => JSON.stringify([...new Set([...names ?? [], name])])
 
 type SetQuery = { exerciseId?: number | null; before?: number; limit: number }
 
@@ -103,7 +109,7 @@ export function logSets(db: DB, userId: number, exerciseId: number, sets: SetFie
 }
 
 export const listDays = (db: DB, userId: number, limit = -1) =>
-  db.prepare(`${DAY} ORDER BY date DESC LIMIT ?`).all(userId, limit) as Day[]
+  db.prepare(`${DAY} ORDER BY date DESC LIMIT ?`).all(userId, limit).map(withNames<Day>)
 
 const dayLabels: Record<keyof DayFields, string> = { weight_lb: 'Weight', calories_in: 'Calories in', calories_out: 'Calories out' }
 
@@ -120,14 +126,15 @@ export function checkDate(date: string) {
 
 /**
  * Creates a day or fills in its blanks, so weight can be logged in the morning and calories
- * at night. A saved value can't be changed.
+ * at night. A saved value can't be changed. loggedBy is the agent's name, or null for the user.
  */
-export function logDay(db: DB, userId: number, date: string, values: DayFields): Day {
+export function logDay(db: DB, userId: number, date: string, values: DayFields, loggedBy: string | null = null): Day {
   checkDate(date)
   const fields = Object.keys(values) as (keyof DayFields)[]
   if (!fields.length) throw new LogError(400, 'Enter at least one value')
   const find = db.prepare(`${DAY} AND date = ?`)
-  const current = find.get(userId, date) as Day | undefined
+  const row = find.get(userId, date)
+  const current = row && withNames<Day>(row)
   const saved = fields.filter((f) => (current?.[f] ?? null) !== null)
   if (saved.length) {
     throw new LogError(409, `${saved.map((f) => `${dayLabels[f]} is already ${current![f]}`).join(', ')} for this day and can't be changed` +
@@ -135,41 +142,51 @@ export function logDay(db: DB, userId: number, date: string, values: DayFields):
   }
   const { weight_lb = null, calories_in = null, calories_out = null } = { ...current, ...values }
   db.prepare(`
-    INSERT INTO days (user_id, date, weight_lb, calories_in, calories_out) VALUES (?, ?, ?, ?, ?)
+    INSERT INTO days (user_id, date, weight_lb, calories_in, calories_out, logged_by) VALUES (?, ?, ?, ?, ?, ?)
     ON CONFLICT (user_id, date) DO UPDATE SET
-      weight_lb = excluded.weight_lb, calories_in = excluded.calories_in, calories_out = excluded.calories_out
-  `).run(userId, date, weight_lb, calories_in, calories_out)
-  return find.get(userId, date) as Day
+      weight_lb = excluded.weight_lb, calories_in = excluded.calories_in, calories_out = excluded.calories_out,
+      logged_by = excluded.logged_by
+  `).run(userId, date, weight_lb, calories_in, calories_out, addName(current?.logged_by, loggedBy))
+  return withNames<Day>(find.get(userId, date)!)
 }
 
-export type Note = { date: string; text: string }
+export type Note = { date: string; text: string; logged_by: LoggedBy }
 
 export const MAX_NOTE = 5000
 
 export const listNotes = (db: DB, userId: number, limit = -1) =>
-  db.prepare('SELECT date, text FROM notes WHERE user_id = ? ORDER BY date DESC LIMIT ?').all(userId, limit) as Note[]
+  db.prepare('SELECT date, text, logged_by FROM notes WHERE user_id = ? ORDER BY date DESC LIMIT ?').all(userId, limit).map(withNames<Note>)
 
-/** Saves the note for a day, replacing any it had. Blank text removes it. */
-export function saveNote(db: DB, userId: number, date: string, text: string): Note {
+function findNote(db: DB, userId: number, date: string): Note | undefined {
+  const row = db.prepare('SELECT date, text, logged_by FROM notes WHERE user_id = ? AND date = ?').get(userId, date)
+  return row && withNames<Note>(row)
+}
+
+/** Saves the note for a day, replacing any it had. Blank text removes it. loggedBy is the agent's name, or null for the user. */
+export function saveNote(db: DB, userId: number, date: string, text: string, loggedBy: string | null = null): Note {
   checkDate(date)
-  const note = { date, text: text.trim() }
-  if (note.text) {
-    db.prepare('INSERT INTO notes (user_id, date, text) VALUES (?, ?, ?) ON CONFLICT (user_id, date) DO UPDATE SET text = excluded.text')
-      .run(userId, date, note.text)
-  } else {
+  const current = findNote(db, userId, date)
+  const next = text.trim()
+  if (!next) {
     db.prepare('DELETE FROM notes WHERE user_id = ? AND date = ?').run(userId, date)
+    return { date, text: '', logged_by: [] }
   }
-  return note
+  if (current?.text === next) return current
+  db.prepare(`
+    INSERT INTO notes (user_id, date, text, logged_by) VALUES (?, ?, ?, ?)
+    ON CONFLICT (user_id, date) DO UPDATE SET text = excluded.text, logged_by = excluded.logged_by
+  `).run(userId, date, next, addName(current?.logged_by, loggedBy))
+  return findNote(db, userId, date)!
 }
 
 /** Adds to the note for a day, keeping what's there. Adding the same text again changes nothing, in case a call is retried. */
-export function addToNote(db: DB, userId: number, date: string, text: string): Note {
+export function addToNote(db: DB, userId: number, date: string, text: string, loggedBy: string | null): Note {
   checkDate(date)
   const added = text.trim()
   if (!added) throw new LogError(400, 'The note is empty')
-  const current = (db.prepare('SELECT text FROM notes WHERE user_id = ? AND date = ?').get(userId, date) as Note | undefined)?.text
-  if (current && `\n${current}\n`.includes(`\n${added}\n`)) return { date, text: current }
-  const combined = current ? `${current}\n${added}` : added
+  const current = findNote(db, userId, date)
+  if (current && `\n${current.text}\n`.includes(`\n${added}\n`)) return current
+  const combined = current ? `${current.text}\n${added}` : added
   if (combined.length > MAX_NOTE) throw new LogError(400, `A day's note can have ${MAX_NOTE} characters at most, and this would make ${combined.length}`)
-  return saveNote(db, userId, date, combined)
+  return saveNote(db, userId, date, combined, loggedBy)
 }

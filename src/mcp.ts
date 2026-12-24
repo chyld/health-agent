@@ -40,6 +40,8 @@ const object = (properties: object, required: string[] = []) =>
 const exerciseName = { type: 'string', description: 'Exact name from list_exercises' }
 const limit = (fallback: number) => ({ type: 'integer', minimum: 1, maximum: 200, description: `How many to return. Default ${fallback}.` })
 
+const withoutNames = <T extends { logged_by: unknown }>({ logged_by, ...entry }: T) => entry
+
 const describeSet = (s: LoggedSet) => ({
   exercise: s.exercise, performed_at: s.performed_at,
   ...Object.fromEntries((Object.keys(setSchema) as (keyof SetFields)[]).filter((f) => s[f] !== null).map((f) => [f, s[f]])),
@@ -137,14 +139,14 @@ function buildServer(db: DB, agent: Agent, log: FastifyInstance['log']): McpServ
       weight_lb: { ...daySchema.weight_lb, description: 'Body weight in pounds' },
       calories_in: { ...daySchema.calories_in, description: 'Calories eaten' },
       calories_out: { ...daySchema.calories_out, description: 'Calories burned' },
-    }), false, ({ date, ...values }) => ({ saved: logDay(db, userId, dayFor(date), values) }))
+    }), false, ({ date, ...values }) => ({ saved: withoutNames(logDay(db, userId, dayFor(date), values, agent.name)) }))
 
   tool<{ date?: string; text: string }>('log_note',
     "Adds to the note for a day, on a new line if it already has one. The result is the day's whole note.",
     object({
       date: dateSchema,
       text: { type: 'string', minLength: 1, maxLength: MAX_NOTE, description: "The note, in the user's own words" },
-    }, ['text']), false, ({ date, text }) => ({ saved: addToNote(db, userId, dayFor(date), text) }))
+    }, ['text']), false, ({ date, text }) => ({ saved: withoutNames(addToNote(db, userId, dayFor(date), text, agent.name)) }))
 
   tool<{ exercise?: string; limit?: number }>('recent_sets', 'Lists logged sets, newest first. Times are in UTC. Sets logged for another day have only a date.',
     object({ exercise: { ...exerciseName, description: 'Only this exercise. Exact name from list_exercises.' }, limit: limit(30) }), true,
@@ -152,10 +154,10 @@ function buildServer(db: DB, agent: Agent, log: FastifyInstance['log']): McpServ
       listSets(db, userId, { exerciseId: exercise === undefined ? null : findExercise(exercise).id, limit }).map(describeSet))
 
   tool<{ limit?: number }>('recent_days', 'Lists daily body weight and calories, newest first.',
-    object({ limit: limit(14) }), true, ({ limit = 14 }) => listDays(db, userId, limit))
+    object({ limit: limit(14) }), true, ({ limit = 14 }) => listDays(db, userId, limit).map(withoutNames))
 
   tool<{ limit?: number }>('recent_notes', 'Lists the notes for each day, newest first.',
-    object({ limit: limit(14) }), true, ({ limit = 14 }) => listNotes(db, userId, limit))
+    object({ limit: limit(14) }), true, ({ limit = 14 }) => listNotes(db, userId, limit).map(withoutNames))
 
   tool('list_plans', 'Lists the daily plans, newest first. The first is the current one. Each applied from its date until the next one.',
     object({}), true, () => {

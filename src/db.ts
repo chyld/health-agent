@@ -168,6 +168,12 @@ export const migrations: (string | ((db: DB) => void))[] = [
   'ALTER TABLE users ADD COLUMN timezone TEXT',
   // 1 while it follows the browser, 0 once they pick one on the profile page.
   'ALTER TABLE users ADD COLUMN timezone_automatic INTEGER NOT NULL DEFAULT 1',
+  // Everyone who added to a day or note, as a JSON array of agent names, with null for the user.
+  // Not recorded before this, so older entries count as the user's.
+  `
+  ALTER TABLE days ADD COLUMN logged_by TEXT NOT NULL DEFAULT '[null]';
+  ALTER TABLE notes ADD COLUMN logged_by TEXT NOT NULL DEFAULT '[null]';
+  `,
 ]
 
 export function openDb(path: string): DB {

@@ -2,6 +2,7 @@
 // both have #history, #older and #history-error.
 
 import { $, api, asDate, attempt, dateOf, el, exercisePath, formatTime, today } from './common.js'
+import { session } from './topbar.js'
 
 function formatDuration(total) {
   const h = Math.floor(total / 3600)
@@ -19,6 +20,9 @@ function describe(set) {
 
 // Sets logged for another day have only a date, with no time.
 const hasTime = (set) => set.performed_at.includes('T')
+
+/** Who added an entry, like "by alice, grok". Names are agents, and null is the user. */
+export const by = (names) => `by ${names.map((name) => name ?? session.username).join(', ')}`
 
 /** Whether a set was saved on the day it was done. Only these count toward completing a plan. */
 export const loggedSameDay = (set) => dateOf(set.created_at) === dateOf(set.performed_at)
@@ -68,7 +72,7 @@ export function createHistory({ exerciseId, onChange = () => {} } = {}) {
 
   function row(set) {
     const time = hasTime(set) ? formatTime(set.performed_at, { hour: 'numeric', minute: '2-digit' }) : ''
-    const when = [time, set.logged_by && `via ${set.logged_by}`].filter(Boolean).join(' ')
+    const when = [time, by([set.logged_by])].filter(Boolean).join(' ')
     const label = exerciseId ? [when]
       : [el('a', { href: exercisePath(set.exercise, set.exercise_public_id) }, set.exercise), el('small', {}, when)]
     return el('li', {}, el('span', { className: 'name' }, ...label),
