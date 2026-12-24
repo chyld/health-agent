@@ -1,12 +1,13 @@
 // Pieces shared by /exercises/new and the edit form on an exercise's own page.
 
-import { api, attempt, el, kinds, tagToggles } from './common.js'
+import { api, kinds, tags } from './common.js'
 
 export const mediaTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/avif',
   'video/mp4', 'video/webm', 'video/quicktime']
 const MAX_MEDIA_MB = 200
 
 export const kindOptions = () => Object.entries(kinds).map(([value, { label }]) => new Option(label, value))
+export const tagOptions = () => [new Option('No tag', ''), ...tags.map(({ name }) => new Option(name))]
 
 export function checkFiles(input) {
   const files = [...input.files]
@@ -31,34 +32,4 @@ export async function uploadFiles(exercise, files, button) {
   } finally {
     button.textContent = label
   }
-}
-
-/** Tag buttons for an exercise form, plus a box to create a new one, which is added to tags. */
-export function tagPicker(tags, selected, errorBox) {
-  const toggles = el('div', { className: 'tags' })
-  const input = el('input', { maxLength: 30, placeholder: 'New tag', ariaLabel: 'New tag', autocomplete: 'off' })
-  const add = el('button', { type: 'button' }, 'Add tag')
-  const picker = el('fieldset', { className: 'tag-picker' }, el('legend', {}, 'Tags'), toggles,
-    el('div', { className: 'actions' }, input, add))
-  const refresh = () => toggles.replaceChildren(...tagToggles(tags, selected))
-  add.addEventListener('click', () => attempt(add, errorBox, async () => {
-    const name = input.value.trim().replace(/\s+/g, ' ').toLowerCase()
-    if (!name) return
-    let tag = tags.find((t) => t.name === name)
-    if (!tag) {
-      tag = await api('POST', '/tags', { name })
-      tags.push(tag)
-      tags.sort((a, b) => a.name.localeCompare(b.name))
-    }
-    selected.add(tag.id)
-    input.value = ''
-    refresh()
-  }))
-  input.addEventListener('keydown', (event) => {
-    if (event.key !== 'Enter') return
-    event.preventDefault() // or it would submit the whole exercise
-    add.click()
-  })
-  refresh()
-  return picker
 }

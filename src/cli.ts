@@ -2,9 +2,8 @@ import { createInterface } from 'node:readline'
 import { Writable } from 'node:stream'
 import { addAgent, agentNamePattern, agentNameRule } from './agents.ts'
 import { hashPassword, MIN_PASSWORD } from './auth.ts'
-import { isUniqueViolation, openDb, transaction } from './db.ts'
+import { isUniqueViolation, openDb } from './db.ts'
 import { mediaDirFor, removeMedia } from './media.ts'
-import { addStarterTags } from './tags.ts'
 
 const USAGE = `Usage:
   user add <username>
@@ -91,11 +90,8 @@ const commands: Record<string, { args: number; run: (...args: string[]) => void 
         throw new CliError(`"${username}" is already taken`)
       }
       const hash = await askPassword()
-      orTaken(username, () => transaction(db, () => {
-        const { lastInsertRowid } = db.prepare('INSERT INTO users (username, password_hash, created_at) VALUES (?, ?, ?)')
-          .run(username, hash, new Date().toISOString())
-        addStarterTags(db, lastInsertRowid)
-      }))
+      orTaken(username, () => db.prepare('INSERT INTO users (username, password_hash, created_at) VALUES (?, ?, ?)')
+        .run(username, hash, new Date().toISOString()))
       console.log(`Added ${username}`)
     },
   },

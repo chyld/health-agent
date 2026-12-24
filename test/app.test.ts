@@ -6,6 +6,7 @@ import { after, test } from 'node:test'
 import { buildApp } from '../src/app.ts'
 import { hashPassword } from '../src/auth.ts'
 import { openDb } from '../src/db.ts'
+import { tags } from '../src/tags.ts'
 
 const dirs: string[] = []
 after(() => dirs.forEach((dir) => rmSync(dir, { recursive: true })))
@@ -46,7 +47,7 @@ test('data routes need a session, and expired sessions do not count', async () =
   const { app, db, as } = await setup()
   for (const [method, url] of [['GET', '/api/exercises'], ['POST', '/api/exercises'], ['GET', '/api/exercises/1'], ['PATCH', '/api/exercises/1'],
     ['GET', '/api/sets'], ['POST', '/api/sets'],
-    ['POST', '/api/exercises/1/media'], ['GET', '/api/tags'], ['POST', '/api/tags'], ['PATCH', '/api/tags/1'],
+    ['POST', '/api/exercises/1/media'],
     ['GET', '/api/days'], ['PATCH', '/api/days/2026-01-01'],
     ['GET', '/api/agents'], ['POST', '/api/agents'], ['DELETE', '/api/agents/1'],
     ['GET', '/api/media/1']] as const) {
@@ -278,38 +279,19 @@ test('days: blanks can be filled in, saved values are locked, and users are sepa
   assert.equal((await ann('GET', '/days')).body.length, 3)
 })
 
-test('tags: create, color, attach, rename, and keep private', async () => {
+test('tags: one per exercise, from a fixed list', async () => {
   const { as } = await setup()
   const ann = await as('ann')
-  const bob = await as('bob')
-  const lower = (await ann('POST', '/tags', { name: ' Lower  Body ' })).body
-  assert.deepEqual([lower.name, lower.color], ['lower body', 'red'])
-  const strength = (await ann('POST', '/tags', { name: 'strength' })).body
-  assert.equal(strength.color, 'orange', 'picks an unused color')
-  assert.equal((await ann('POST', '/tags', { name: 'STRENGTH' })).status, 409)
-  assert.equal((await ann('POST', '/tags', { name: 'x', color: 'beige' })).status, 400)
-  assert.equal((await bob('POST', '/tags', { name: 'x', color: 'cyan' })).body.color, 'cyan')
-  const bobs = (await bob('POST', '/tags', { name: 'strength' })).body
-
-  const squat = (await ann('POST', '/exercises', { name: 'Squat', kind: 'reps', tag_ids: [strength.id, lower.id] })).body
-  assert.deepEqual(squat.tag_ids, [lower.id, strength.id])
+  const squat = (await ann('POST', '/exercises', { name: 'Squat', kind: 'reps', tag: 'Strength' })).body
+  assert.equal(squat.tag, 'Strength')
+  assert.equal((await ann('POST', '/exercises', { name: 'Walk', kind: 'reps' })).body.tag, null)
+  for (const tag of ['Yoga', 'strength', '', ['Strength', 'Cardio']]) {
+    assert.equal((await ann('POST', '/exercises', { name: 'Other', kind: 'reps', tag })).status, 400)
+  }
   const url = `/exercises/${squat.id}`
-  assert.deepEqual((await ann('PATCH', url, { name: 'Back Squat' })).body.tag_ids, [lower.id, strength.id])
-
-  // Someone else's tag is refused, and nothing else in the request is applied.
-  assert.equal((await ann('PATCH', url, { name: 'Changed', tag_ids: [bobs.id] })).status, 400)
-  assert.equal((await ann('POST', '/exercises', { name: 'Other', kind: 'reps', tag_ids: [bobs.id] })).status, 400)
-  const after = (await ann('GET', '/exercises')).body
-  assert.deepEqual(after.map((e: any) => [e.name, e.tag_ids]), [['Back Squat', [lower.id, strength.id]]])
-  assert.equal((await bob('PATCH', `/tags/${lower.id}`, { color: 'blue' })).status, 404)
-
-  assert.deepEqual((await ann('PATCH', `/tags/${lower.id}`, { name: 'Legs', color: 'blue' })).body,
-    { id: lower.id, name: 'legs', color: 'blue', exercise_count: 1 })
-  assert.equal((await ann('PATCH', `/tags/${lower.id}`, { name: 'strength' })).status, 409)
-  // Tags can be taken off an exercise but not deleted.
-  assert.equal((await ann('DELETE', `/tags/${strength.id}`)).status, 404)
-  assert.equal((await ann('GET', '/tags')).body.length, 2)
-  assert.deepEqual((await ann('PATCH', url, { tag_ids: [] })).body.tag_ids, [])
+  assert.equal((await ann('PATCH', url, { name: 'Back Squat' })).body.tag, 'Strength')
+  for (const tag of [...tags, null]) assert.equal((await ann('PATCH', url, { tag })).body.tag, tag)
+  assert.equal((await ann('POST', '/tags', { name: 'New' })).status, 404)
 })
 
 test('agents: create a token, list, remove, and keep private', async () => {

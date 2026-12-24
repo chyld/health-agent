@@ -1,4 +1,4 @@
-import { $, api, el, hasTags, kinds, mediaElement, onSubmit, tagToggles, today } from './common.js'
+import { $, api, el, kinds, mediaElement, onSubmit, tagFilter, today } from './common.js'
 import { createHistory, dayOf } from './history.js'
 import { loadUser } from './topbar.js'
 
@@ -12,7 +12,7 @@ const inputs = {
 }
 
 let exercises = []
-const filter = new Set() // ids of the tags being filtered by
+let isShowing // whether an exercise matches the chosen tag
 const history = createHistory({ onChange: renderWeek })
 
 // ---- Views
@@ -25,14 +25,13 @@ function showLogin(hasUsers) {
 }
 
 async function showApp() {
-  const [allExercises, tags] = await Promise.all([api('GET', '/exercises'), api('GET', '/tags'), history.load()])
+  const [allExercises] = await Promise.all([api('GET', '/exercises'), history.load()])
   exercises = allExercises
   $('#login-view').hidden = true
   $('.topbar').hidden = false
   $('#app-view').hidden = false
   // Only offer tags that would find something to log.
-  const useful = tags.filter((t) => exercises.some((e) => !e.hidden_at && e.tag_ids.includes(t.id)))
-  $('#tag-filter').replaceChildren(...tagToggles(useful, filter, renderPicker))
+  isShowing = tagFilter($('#tag-filter'), exercises.filter((e) => !e.hidden_at), renderPicker)
   renderPicker()
   // Links from an exercise's page look like /?exercise=k7m2x9qf4t
   const wanted = new URLSearchParams(location.search).get('exercise')
@@ -57,10 +56,9 @@ const exerciseSelect = setForm.elements.exercise_id
 
 function renderPicker() {
   const active = exercises.filter((e) => !e.hidden_at)
-  const matching = active.filter((e) => hasTags(e, filter))
+  const matching = active.filter(isShowing)
   const previous = exerciseSelect.value
   exerciseSelect.replaceChildren(...matching.map((e) => new Option(e.name, e.id)))
-  if (!matching.length) exerciseSelect.append(new Option('No exercises have all of these tags', ''))
   if (matching.some((e) => String(e.id) === previous)) exerciseSelect.value = previous
   $('#set-form').hidden = !active.length
   $('#no-exercises').hidden = active.length > 0

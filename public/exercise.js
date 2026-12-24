@@ -1,10 +1,9 @@
-import { $, api, attempt, el, exercisePath, kinds, mediaElement, tagChip } from './common.js'
-import { checkFiles, kindOptions, mediaTypes, tagPicker, uploadFiles } from './exercise-form.js'
+import { $, api, attempt, el, exercisePath, kinds, mediaElement, tagChip, tagOf } from './common.js'
+import { checkFiles, kindOptions, mediaTypes, tagOptions, uploadFiles } from './exercise-form.js'
 import { createHistory } from './history.js'
 import './topbar.js'
 
 let exercise
-let tags
 
 function showDetails() {
   document.title = exercise.name
@@ -13,7 +12,7 @@ function showDetails() {
   $('#name').textContent = exercise.name
   const count = `${exercise.set_count} ${exercise.set_count === 1 ? 'set' : 'sets'} logged`
   $('#summary').textContent = `${kinds[exercise.kind].label}, ${count}${exercise.hidden_at ? ', hidden' : ''}`
-  $('#tags').replaceChildren(...tags.filter((t) => exercise.tag_ids.includes(t.id)).map(tagChip))
+  $('#tags').replaceChildren(...(exercise.tag ? [tagChip(tagOf(exercise))] : []))
   $('#description').textContent = exercise.description
   $('#media').replaceChildren(...exercise.media.map((m, i) => mediaElement(exercise, m, i)))
   $('#log').href = `/?exercise=${exercise.public_id}`
@@ -33,15 +32,16 @@ function edit() {
     kind.value = exercise.kind
     form.append(el('label', {}, 'Type', kind))
   }
-  const selected = new Set(exercise.tag_ids)
+  const tag = el('select', { name: 'tag' }, ...tagOptions())
+  tag.value = exercise.tag ?? ''
   const description = el('textarea', { name: 'description', value: exercise.description, maxLength: 5000, rows: 4 })
   const files = el('input', { type: 'file', multiple: true, accept: mediaTypes.join() })
   const save = el('button', { className: 'primary', textContent: 'Save' })
   const cancel = el('button', { type: 'button', textContent: 'Cancel' })
   cancel.addEventListener('click', showDetails)
   form.append(
+    el('label', {}, 'Tag', tag),
     el('label', {}, 'Description', description),
-    tagPicker(tags, selected, errorBox),
     el('div', { className: 'media' }, ...exercise.media.map((m, i) => mediaElement(exercise, m, i))),
     el('label', {}, 'Add photos and videos', files),
     el('div', { className: 'actions' }, save, cancel),
@@ -50,7 +50,7 @@ function edit() {
     event.preventDefault()
     attempt(save, errorBox, async () => {
       const chosen = checkFiles(files)
-      const changes = { ...Object.fromEntries(new FormData(form)), tag_ids: [...selected] }
+      const changes = { ...Object.fromEntries(new FormData(form)), tag: tag.value || null }
       Object.assign(exercise, await api('PATCH', `/exercises/${exercise.id}`, changes))
       $('#page-error').textContent = ''
       await uploadFiles(exercise, chosen, save).catch((err) => { $('#page-error').textContent = err.message })
@@ -72,7 +72,7 @@ $('#hide').addEventListener('click', (event) => attempt(event.currentTarget, $('
 
 try {
   const ref = location.pathname.split('/').at(-1)
-  ;[exercise, tags] = await Promise.all([api('GET', `/exercises/${ref}`), api('GET', '/tags')])
+  exercise = await api('GET', `/exercises/${ref}`)
   const history = createHistory({ exerciseId: exercise.id })
   await history.load()
   showDetails()

@@ -15,6 +15,7 @@
       <a class="nav-log" href="/">Log</a>
       <a class="nav-daily" href="/daily">Daily</a>
       <a class="nav-exercises" href="/exercises" aria-current="true">Exercises</a>
+      <a class="nav-tags" href="/tags">Tags</a>
     </nav>
     <a id="username" href="/profile"></a>
     <button id="logout">Log out</button>
@@ -23,14 +24,13 @@
 
   <main>
     <h1>New exercise</h1>
-    <p class="error" id="page-error" role="alert"></p>
 
     <form id="exercise-form">
       <label>Name <input name="name" maxlength="100" placeholder="Bench Press" autocomplete="off" required></label>
       <label>Type <select name="kind"></select></label>
+      <label>Tag <select name="tag"></select></label>
       <label>Description <textarea name="description" maxlength="5000" rows="3"></textarea></label>
       <label>Photos and videos <input name="files" type="file" multiple></label>
-      <div id="new-tags"></div>
       <button class="primary">Add exercise</button>
       <p class="error" role="alert"></p>
     </form>

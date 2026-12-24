@@ -15,6 +15,7 @@
       <a class="nav-log" href="/">Log</a>
       <a class="nav-daily" href="/daily">Daily</a>
       <a class="nav-exercises" href="/exercises" aria-current="page">Exercises</a>
+      <a class="nav-tags" href="/tags">Tags</a>
     </nav>
     <a id="username" href="/profile"></a>
     <button id="logout">Log out</button>
@@ -24,15 +25,12 @@
   <main class="wide compact">
     <div class="page-head">
       <h1>Exercises</h1>
-      <div class="actions">
-        <a class="button primary" href="/exercises/new">New exercise</a>
-        <a class="button" href="/tags">Edit tags</a>
-      </div>
+      <a class="button primary" href="/exercises/new">New exercise</a>
     </div>
     <p class="error" id="page-error" role="alert"></p>
 
     <div class="tags" id="tag-filter" role="group" aria-label="Filter by tag"></div>
-    <p id="empty" hidden></p>
+    <p id="empty" hidden>No exercises to show.</p>
     <ul class="cards" id="active"></ul>
 
     <details id="hidden-section" hidden>

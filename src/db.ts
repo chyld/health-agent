@@ -4,7 +4,7 @@ import { newPublicId } from './public-id.ts'
 export type DB = DatabaseSync
 
 // Append only: each entry runs once, tracked by PRAGMA user_version.
-const migrations: (string | ((db: DB) => void))[] = [
+export const migrations: (string | ((db: DB) => void))[] = [
   `
   CREATE TABLE users (
     id INTEGER PRIMARY KEY,
@@ -65,7 +65,7 @@ const migrations: (string | ((db: DB) => void))[] = [
     CHECK (coalesce(weight_lb, calories_in, calories_out) IS NOT NULL)
   ) STRICT;
   `,
-  // Also gives existing users the starter tags. New users get them from addStarterTags.
+  // Also gives existing users some starter tags. Replaced by a fixed list below.
   `
   CREATE TABLE tags (
     id INTEGER PRIMARY KEY,
@@ -115,6 +115,24 @@ const migrations: (string | ((db: DB) => void))[] = [
   `
   ALTER TABLE sets ADD COLUMN created_at TEXT;
   UPDATE sets SET created_at = performed_at;
+  `,
+  // Each exercise now has one tag at most, from the fixed list in tags.ts. Exercises with several
+  // old tags get the most specific one. Tags people made up themselves have no match and are dropped.
+  `
+  ALTER TABLE exercises ADD COLUMN tag TEXT
+    CHECK (tag IN ('Strength', 'Cardio', 'Stretching & Mobility', 'Balance & Core', 'Power & Agility'));
+
+  WITH replacements (rank, old, new) AS (VALUES
+    (1, 'core', 'Balance & Core'), (2, 'cardio', 'Cardio'),
+    (3, 'yoga', 'Stretching & Mobility'), (4, 'stretch', 'Stretching & Mobility'),
+    (5, 'strength', 'Strength'), (6, 'upper', 'Strength'), (7, 'lower', 'Strength'))
+  UPDATE exercises SET tag = (
+    SELECT new FROM exercise_tags JOIN tags ON tags.id = tag_id JOIN replacements ON old = tags.name
+    WHERE exercise_id = exercises.id ORDER BY rank LIMIT 1
+  );
+
+  DROP TABLE exercise_tags;
+  DROP TABLE tags;
   `,
 ]
 

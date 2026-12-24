@@ -5,6 +5,7 @@ import type { FastifyInstance } from 'fastify'
 import { findAgent, type Agent } from './agents.ts'
 import type { DB } from './db.ts'
 import { daySchema, fieldsFor, listDays, listSets, LogError, logDay, logSets, setSchema, type DayFields, type Kind, type LoggedSet, type SetFields } from './log.ts'
+import type { Tag } from './tags.ts'
 
 const REPEAT_WINDOW_MS = 5 * 60_000
 
@@ -57,11 +58,8 @@ function buildServer(db: DB, agent: Agent, log: FastifyInstance['log']): McpServ
   }
 
   const exercises = () => db.prepare(`
-    SELECT id, name, description, kind,
-      (SELECT json_group_array(tags.name ORDER BY tags.name) FROM exercise_tags JOIN tags ON tags.id = tag_id
-        WHERE exercise_id = exercises.id) AS tags
-    FROM exercises WHERE user_id = ? AND hidden_at IS NULL ORDER BY name
-  `).all(userId) as { id: number; name: string; description: string; kind: Kind; tags: string }[]
+    SELECT id, name, description, kind, tag FROM exercises WHERE user_id = ? AND hidden_at IS NULL ORDER BY name
+  `).all(userId) as { id: number; name: string; description: string; kind: Kind; tag: Tag | null }[]
 
   function findExercise(name: string) {
     const all = exercises()
@@ -81,8 +79,8 @@ function buildServer(db: DB, agent: Agent, log: FastifyInstance['log']): McpServ
   }
 
   tool('list_exercises', 'Lists the exercises that can be logged, with the fields each one needs. Call this before log_sets.',
-    object({}), true, () => exercises().map(({ name, description, kind, tags }) => ({
-      name, description, tags: JSON.parse(tags), required_fields: fieldsFor[kind].required, optional_fields: fieldsFor[kind].optional,
+    object({}), true, () => exercises().map(({ name, description, kind, tag }) => ({
+      name, description, tag, required_fields: fieldsFor[kind].required, optional_fields: fieldsFor[kind].optional,
     })))
 
   tool<{ exercise: string; sets: SetFields[]; date?: string; repeat?: boolean }>('log_sets',
