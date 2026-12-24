@@ -45,7 +45,7 @@ test('login rejects bad credentials and logout ends the session', async () => {
 test('data routes need a session, and expired sessions do not count', async () => {
   const { app, db, as } = await setup()
   for (const [method, url] of [['GET', '/api/exercises'], ['POST', '/api/exercises'], ['GET', '/api/exercises/1'], ['PATCH', '/api/exercises/1'],
-    ['GET', '/api/sets'], ['POST', '/api/sets'], ['DELETE', '/api/sets/1'],
+    ['GET', '/api/sets'], ['POST', '/api/sets'],
     ['POST', '/api/exercises/1/media'], ['GET', '/api/tags'], ['POST', '/api/tags'], ['PATCH', '/api/tags/1'], ['DELETE', '/api/tags/1'],
     ['GET', '/api/days'], ['PATCH', '/api/days/2026-01-01'], ['DELETE', '/api/days/2026-01-01'],
     ['GET', '/api/media/1'], ['DELETE', '/api/media/1']] as const) {
@@ -127,15 +127,22 @@ test("users can't see or change each other's data", async () => {
   const ann = await as('ann')
   const bob = await as('bob')
   const exercise = (await ann('POST', '/exercises', { name: 'Squat', kind: 'weight_reps' })).body
-  const set = (await ann('POST', '/sets', { exercise_id: exercise.id, weight_lb: 225, reps: 5 })).body
+  await ann('POST', '/sets', { exercise_id: exercise.id, weight_lb: 225, reps: 5 })
 
   assert.deepEqual((await bob('GET', '/exercises')).body, [])
   assert.deepEqual((await bob('GET', '/sets')).body.sets, [])
   assert.equal((await bob('PATCH', `/exercises/${exercise.id}`, { name: 'Mine' })).status, 404)
   assert.equal((await bob('POST', '/sets', { exercise_id: exercise.id, weight_lb: 1, reps: 1 })).status, 404)
-  assert.equal((await bob('DELETE', `/sets/${set.id}`)).status, 404)
   assert.equal((await bob('POST', '/exercises', { name: 'Squat', kind: 'weight_reps' })).status, 201)
-  assert.equal((await ann('DELETE', `/sets/${set.id}`)).status, 204)
+})
+
+test('logged sets cannot be deleted', async () => {
+  const { as } = await setup()
+  const ann = await as('ann')
+  const exercise = (await ann('POST', '/exercises', { name: 'Squat', kind: 'weight_reps' })).body
+  const set = (await ann('POST', '/sets', { exercise_id: exercise.id, weight_lb: 225, reps: 5 })).body
+  assert.equal((await ann('DELETE', `/sets/${set.id}`)).status, 404)
+  assert.deepEqual((await ann('GET', '/sets')).body.sets.map((s: any) => s.id), [set.id])
 })
 
 test('history is paged, newest first', async () => {

@@ -1,7 +1,7 @@
 // Logged sets grouped by day. Used by the log page and each exercise's page, which
 // both have #history, #older and #history-error.
 
-import { $, api, attempt, confirmButton, el, exercisePath } from './common.js'
+import { $, api, attempt, el, exercisePath } from './common.js'
 
 function formatDuration(total) {
   const h = Math.floor(total / 3600)
@@ -18,9 +18,9 @@ function describe(set) {
 }
 
 /** Without an exerciseId, shows every exercise's sets and names each one. */
-export function createHistory({ exerciseId, onDelete = () => {}, onChange = () => {} } = {}) {
+export function createHistory({ exerciseId, onChange = () => {} } = {}) {
   const errorBox = $('#history-error')
-  let sets = []
+  const sets = []
   let more = false
 
   async function load() {
@@ -60,17 +60,11 @@ export function createHistory({ exerciseId, onDelete = () => {}, onChange = () =
   }
 
   function row(set, date) {
-    const remove = confirmButton('Delete', `Delete ${set.exercise}, ${describe(set)}`, errorBox, async () => {
-      await api('DELETE', `/sets/${set.id}`)
-      sets = sets.filter((s) => s !== set)
-      render()
-      onDelete()
-    })
     const time = date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
     const label = exerciseId ? [time]
       : [el('a', { href: exercisePath(set.exercise, set.exercise_public_id) }, set.exercise), el('small', {}, time)]
     return el('li', {}, el('span', { className: 'name' }, ...label),
-      el('span', { className: 'value' }, describe(set)), remove)
+      el('span', { className: 'value' }, describe(set)))
   }
 
   $('#older').addEventListener('click', (event) => attempt(event.currentTarget, errorBox, load))

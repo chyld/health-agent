@@ -368,13 +368,6 @@ export async function buildApp(db: DB, options: { mediaDir: string; logger?: boo
         fields.duration_seconds ?? null, fields.distance_miles ?? null)
       return reply.code(201).send(db.prepare(`${SET} AND sets.id = ?`).get(req.user.id, lastInsertRowid))
     })
-
-    api.delete<{ Params: { id: string } }>('/sets/:id', async (req, reply) => {
-      const { changes } = db.prepare(`
-        DELETE FROM sets WHERE id = ? AND exercise_id IN (SELECT id FROM exercises WHERE user_id = ?)
-      `).run(Number(req.params.id), req.user.id)
-      return changes ? reply.code(204).send() : reply.code(404).send({ message: 'Set not found' })
-    })
   }, { prefix: '/api' })
 
   return app

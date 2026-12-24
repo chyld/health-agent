@@ -88,7 +88,7 @@ button:disabled { opacity: .55; cursor: default; }
 .actions input { flex: 1; width: 0; }
 .error { color: var(--error); margin: 0; font-weight: 500; }
 .error:empty { display: none; }
-.confirm, #history button.confirm { color: var(--error); border-color: var(--error); }
+.confirm { color: var(--error); border-color: var(--error); }
 code { display: block; margin-top: .4rem; padding: .6rem; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow-x: auto; }
 
 /* Disclosures */
@@ -134,12 +134,10 @@ li small { display: block; color: var(--muted); }
 li .value { font-variant-numeric: tabular-nums; font-size: 1.1rem; font-weight: 800; letter-spacing: -.01em; text-align: right; }
 li button { font-size: .875rem; min-height: 2.5rem; padding: 0 .7rem; }
 #history ul { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
-#history li { padding: .6rem .5rem .6rem 1rem; }
+#history li { padding: .6rem 1rem; }
 #history li:last-child { border-bottom: 0; }
 #history h2:first-child { margin-top: 0; }
 #history > p, #no-days, #empty { margin: 0; padding: 1.5rem; text-align: center; color: var(--muted); border: 1.5px dashed var(--line); border-radius: var(--radius); }
-#history button { background: none; border-color: transparent; color: var(--muted); font-weight: 500; }
-#history button:hover { color: var(--error); }
 #history .new { animation: flash 1.4s ease-out; }
 @keyframes flash { from { background: color-mix(in srgb, var(--accent) 35%, transparent); } }
 #older { width: 100%; margin-top: 1rem; }

@@ -84,13 +84,7 @@ $('#hide').addEventListener('click', (event) => attempt(event.currentTarget, $('
 try {
   const ref = location.pathname.split('/').at(-1)
   ;[exercise, tags] = await Promise.all([api('GET', `/exercises/${ref}`), api('GET', '/tags')])
-  const history = createHistory({
-    exerciseId: exercise.id,
-    onDelete() {
-      exercise.set_count--
-      if (!$('#view').hidden) showDetails()
-    },
-  })
+  const history = createHistory({ exerciseId: exercise.id })
   await history.load()
   showDetails()
   $('#details').hidden = false
