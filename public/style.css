@@ -198,12 +198,12 @@ button.tag[aria-pressed=true] { background: var(--c); color: light-dark(#fff, #1
 #tag-list .preview { flex: 0 0 6.25rem; }
 @media (max-width: 52rem) { #tag-list .preview { flex-basis: 5.25rem; } }
 
-/* Exercise cards, tinted with --c from the first tag's .tag-<color> class */
+/* Exercise cards. --c, from the first tag's .tag-<color> class, colors the hover border and the initial shown without a photo. */
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap: 1rem; }
 .cards:empty { display: none; }
 .card { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: .7rem; align-content: start; padding: 0 0 1.1rem; overflow: hidden;
-  background: linear-gradient(color-mix(in srgb, var(--c, var(--muted)) 6%, var(--panel)), color-mix(in srgb, var(--c, var(--muted)) 20%, var(--panel)));
-  border: 1px solid color-mix(in srgb, var(--c, var(--muted)) 28%, var(--line)); border-radius: var(--radius); box-shadow: var(--shadow); transition: transform .2s, border-color .2s; }
+  background: var(--panel);
+  border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); transition: transform .2s, border-color .2s; }
 .card:hover { transform: translateY(-4px); border-color: var(--c, var(--muted)); }
 .card > :not(img, .initial) { margin-inline: 1.1rem; }
 .card img, .initial { width: 100%; aspect-ratio: 4 / 3; }

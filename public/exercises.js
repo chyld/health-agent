@@ -22,7 +22,7 @@ function card(exercise) {
   const photo = exercise.media.find((m) => m.type.startsWith('image/'))
   const count = `${exercise.set_count} ${exercise.set_count === 1 ? 'set' : 'sets'} logged`
   const own = tags.filter((t) => exercise.tag_ids.includes(t.id))
-  // The first tag's color tints the card.
+  // The first tag's color is the card's accent.
   return el('li', { className: `card ${own.length ? `tag-${own[0].color}` : ''}` },
     photo ? el('img', { src: `/api/media/${photo.id}`, alt: '', loading: 'lazy' })
       : el('span', { className: 'initial', ariaHidden: 'true' }, [...exercise.name][0]),
