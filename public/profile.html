@@ -28,7 +28,13 @@
 
   <main>
     <h1 id="name">Profile</h1>
-    <p class="hint" id="timezone"></p>
+
+    <form id="timezone-form">
+      <h2>Time zone</h2>
+      <label>Used to decide which day it is, here and for your agents <select name="timezone"></select></label>
+      <p class="hint" id="now" role="status"></p>
+      <p class="error" role="alert"></p>
+    </form>
 
     <form id="plan-form">
       <h2>Daily plan</h2>

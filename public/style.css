@@ -237,8 +237,8 @@ button.tag[aria-pressed=true] { background: var(--c); color: light-dark(#fff, #1
 }
 
 /* Profile */
-#agent-form, #plan-form, #agent-list li { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 1.15rem; }
-#agent-form h2, #plan-form h2, #agent-list h2 { margin: 0; font-size: 1.1rem; overflow-wrap: anywhere; }
+#agent-form, #plan-form, #timezone-form, #agent-list li { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 1.15rem; }
+#agent-form h2, #plan-form h2, #timezone-form h2, #agent-list h2 { margin: 0; font-size: 1.1rem; overflow-wrap: anywhere; }
 .add-row, .copy { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem; align-items: end; }
 .copy input { font: .85rem ui-monospace, monospace; text-overflow: ellipsis; }
 .copy button { min-width: 5.5rem; }

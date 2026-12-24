@@ -166,6 +166,8 @@ export const migrations: (string | ((db: DB) => void))[] = [
   `,
   // NULL until they next open the app.
   'ALTER TABLE users ADD COLUMN timezone TEXT',
+  // 1 while it follows the browser, 0 once they pick one on the profile page.
+  'ALTER TABLE users ADD COLUMN timezone_automatic INTEGER NOT NULL DEFAULT 1',
 ]
 
 export function openDb(path: string): DB {

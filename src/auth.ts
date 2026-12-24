@@ -27,7 +27,7 @@ async function verifyPassword(password: string, stored: string): Promise<boolean
 const dummyHash = await hashPassword(randomBytes(16).toString('hex'))
 const hashToken = (token: string) => createHash('sha256').update(token).digest('hex')
 
-export type User = { id: number; username: string; timezone: string | null }
+export type User = { id: number; username: string; timezone: string | null; timezone_automatic: number }
 
 /** Returns a session token, or null if the credentials are wrong. */
 export async function login(db: DB, username: string, password: string): Promise<string | null> {
@@ -51,7 +51,7 @@ export async function login(db: DB, username: string, password: string): Promise
 export function sessionUser(db: DB, token: string | undefined): User | null {
   if (!token) return null
   return (db.prepare(`
-    SELECT users.id, users.username, users.timezone FROM sessions JOIN users ON users.id = sessions.user_id
+    SELECT users.id, users.username, users.timezone, users.timezone_automatic FROM sessions JOIN users ON users.id = sessions.user_id
     WHERE token_hash = ? AND expires_at > ?
   `).get(hashToken(token), new Date().toISOString()) as User | undefined) ?? null
 }

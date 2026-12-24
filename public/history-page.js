@@ -1,5 +1,5 @@
-import { $, api, el } from './common.js'
-import { createHistory, dayOf } from './history.js'
+import { $, api, asDate, asText, dateOf, el, today } from './common.js'
+import { createHistory } from './history.js'
 import './topbar.js'
 
 // ---- Which history to show, from the end of the address
@@ -20,9 +20,9 @@ showView()
 /** A bar for each of the last 7 days, sized by how many sets were logged. */
 function renderWeek(sets) {
   const days = Array.from({ length: 7 }, (_, i) => {
-    const date = new Date()
+    const date = asDate(today())
     date.setDate(date.getDate() - 6 + i)
-    return { date, count: sets.filter((s) => dayOf(s).toDateString() === date.toDateString()).length }
+    return { date, count: sets.filter((s) => dateOf(s.performed_at) === asText(date)).length }
   })
   const most = Math.max(...days.map((d) => d.count))
   const total = days.reduce((sum, d) => sum + d.count, 0)

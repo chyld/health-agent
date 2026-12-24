@@ -26,11 +26,33 @@ export function el(tag, props = {}, ...children) {
   return node
 }
 
-// Local date, since toISOString would give tomorrow's date in the evening.
-export function today() {
-  const now = new Date()
-  return [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((n) => String(n).padStart(2, '0')).join('-')
+// ---- Dates in the user's time zone, as text like 2026-01-31. topbar.js sets the zone before a page's own code runs.
+
+export const deviceTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone
+let timeZone, dateFormat
+
+export function useTimeZone(zone) {
+  try {
+    dateFormat = new Intl.DateTimeFormat('sv-SE', { timeZone: zone, dateStyle: 'short' }) // Sweden writes dates this way
+    timeZone = zone
+  } catch {
+    if (zone !== deviceTimeZone) useTimeZone(deviceTimeZone) // an older browser may not know a newer name
+  }
 }
+useTimeZone(deviceTimeZone)
+
+/** The day of a UTC time. A plain date stays as it is. */
+export const dateOf = (time) => (time.includes('T') ? dateFormat.format(new Date(time)) : time)
+export const today = () => dateOf(new Date().toISOString())
+export const formatTime = (time, options) => new Date(time).toLocaleString(undefined, { timeZone, ...options })
+
+/** A plain date as a Date at midnight on this device, for formatting it and counting days. */
+export function asDate(date) {
+  const [y, m, d] = date.split('-').map(Number)
+  return new Date(y, m - 1, d)
+}
+/** The reverse of asDate. */
+export const asText = (date) => [date.getFullYear(), date.getMonth() + 1, date.getDate()].map((n) => String(n).padStart(2, '0')).join('-')
 
 /** Sends body as JSON, or as is if it's a File. */
 export async function api(method, path, body) {

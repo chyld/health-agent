@@ -1,6 +1,6 @@
-import { $, api, el, kinds, mediaElement, onSubmit, tagFilter, today } from './common.js'
-import { dayOf, loggedSameDay } from './history.js'
-import { loadUser } from './topbar.js'
+import { $, api, dateOf, el, kinds, mediaElement, onSubmit, tagFilter, today } from './common.js'
+import { loggedSameDay } from './history.js'
+import { loadUser, session } from './topbar.js'
 
 const inputs = {
   weight_lb: { label: 'Weight (lb)', step: 'any', required: true },
@@ -36,8 +36,7 @@ async function showApp() {
   if (linked) choose(linked)
 }
 
-async function start() {
-  const { username, has_users } = await loadUser()
+async function start({ username, has_users }) {
   if (username) await showApp()
   else showLogin(has_users)
 }
@@ -140,8 +139,7 @@ async function loadPlan() {
 
 function renderPlan() {
   const planned = plan.map((id) => exercises.find((e) => e.id === id)).filter((e) => e && !e.hidden_at)
-  const now = new Date().toDateString()
-  const todaysSets = recentSets.filter((s) => dayOf(s).toDateString() === now && loggedSameDay(s))
+  const todaysSets = recentSets.filter((s) => dateOf(s.performed_at) === today() && loggedSameDay(s))
   let done = 0
   $('#today-list').replaceChildren(...planned.map((exercise) => {
     const count = todaysSets.filter((s) => s.exercise_id === exercise.id).length
@@ -176,10 +174,10 @@ document.addEventListener('visibilitychange', () => {
 onSubmit($('#login-form'), async (data) => {
   await api('POST', '/login', Object.fromEntries(data))
   $('#login-form').reset()
-  await start()
+  await start(await loadUser())
 })
 
-start().catch((err) => {
+;(session ? start(session) : Promise.reject(new Error("Can't reach the server"))).catch((err) => {
   showLogin(true)
   $('#login-form .error').textContent = err.message
 })

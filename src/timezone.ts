@@ -1,4 +1,5 @@
-// Dates where the user is. Their time zone comes from their browser, each time they open the app.
+// Dates where the user is. Their time zone comes from their browser each time they open the app,
+// unless they picked one on the profile page.
 
 export function isTimeZone(name: string): boolean {
   try {

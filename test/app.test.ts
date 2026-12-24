@@ -263,10 +263,14 @@ test('time zone: saved for each user', async () => {
   const ann = await as('ann')
   const bob = await as('bob')
   assert.equal((await ann('GET', '/session')).body.timezone, null)
-  assert.equal((await ann('PUT', '/timezone', { timezone: 'America/Los_Angeles' })).status, 204)
-  assert.equal((await ann('PUT', '/timezone', { timezone: 'Mars/Base' })).status, 400)
+  assert.equal((await ann('PUT', '/timezone', { timezone: 'America/Los_Angeles', automatic: true })).status, 204)
+  assert.equal((await ann('PUT', '/timezone', { timezone: 'Mars/Base', automatic: false })).status, 400)
   assert.equal((await ann('GET', '/session')).body.timezone, 'America/Los_Angeles')
-  assert.equal((await bob('GET', '/session')).body.timezone, null)
+  assert.equal((await ann('PUT', '/timezone', { timezone: 'Asia/Tokyo', automatic: false })).status, 204)
+  const { timezone, timezone_automatic } = (await ann('GET', '/session')).body
+  assert.deepEqual([timezone, timezone_automatic], ['Asia/Tokyo', false])
+  const bobs = (await bob('GET', '/session')).body
+  assert.deepEqual([bobs.timezone, bobs.timezone_automatic], [null, true])
 })
 
 test('exercises have a description', async () => {

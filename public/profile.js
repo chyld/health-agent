@@ -1,10 +1,10 @@
-import { $, api, confirmButton, el, onSubmit } from './common.js'
+import { $, api, attempt, confirmButton, deviceTimeZone, el, formatTime, onSubmit, useTimeZone } from './common.js'
 import './plan.js'
-import { loadUser } from './topbar.js'
+import { session } from './topbar.js'
 
 let agents = []
 
-const formatDate = (iso) => new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
+const formatDate = (iso) => formatTime(iso, { month: 'short', day: 'numeric', year: 'numeric' })
 
 function render() {
   $('#agent-list').replaceChildren(...agents.map(agentRow))
@@ -44,6 +44,41 @@ function copyField(label, value) {
   return el('div', { className: 'copy' }, el('label', {}, label, input), copy)
 }
 
+// ---- Time zone
+
+const zoneForm = $('#timezone-form')
+const zones = zoneForm.elements.timezone
+const zoneName = (zone) => zone.replaceAll('_', ' ')
+
+function showNow(saved) {
+  const now = formatTime(new Date(), { weekday: 'long', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+  $('#now').textContent = `${saved ? 'Saved. ' : ''}It's ${now} there.`
+}
+
+if (session) {
+  const chosen = session.timezone_automatic ? '' : session.timezone
+  const names = new Set([...Intl.supportedValuesOf('timeZone'), 'UTC', ...(chosen ? [chosen] : [])])
+  zones.append(new Option(`Automatic: ${zoneName(deviceTimeZone)}, from this device`, ''), ...[...names].sort().map((zone) => new Option(zoneName(zone), zone)))
+  zones.value = chosen
+  let saved = chosen
+  zones.addEventListener('change', () => attempt(zones, $('.error', zoneForm), async () => {
+    const zone = zones.value || deviceTimeZone
+    try {
+      await api('PUT', '/timezone', { timezone: zone, automatic: !zones.value })
+    } catch (err) {
+      zones.value = saved
+      throw err
+    }
+    saved = zones.value
+    useTimeZone(zone)
+    showNow(true)
+    render()
+  }))
+  showNow()
+}
+
+// ---- Agents
+
 onSubmit($('#agent-form'), async (data) => {
   agents.unshift(await api('POST', '/agents', { name: data.get('name') }))
   $('#agent-form').reset()
@@ -51,9 +86,7 @@ onSubmit($('#agent-form'), async (data) => {
 })
 
 try {
-  const { username, timezone } = await loadUser()
-  if (username) $('#name').textContent = username
-  if (timezone) $('#timezone').textContent = `Time zone: ${timezone.replaceAll('_', ' ')}, from this device. Agents use it to know what day it is for you.`
+  if (session?.username) $('#name').textContent = session.username
   agents = (await api('GET', '/agents')).reverse() // newest first
   render()
 } catch (err) {

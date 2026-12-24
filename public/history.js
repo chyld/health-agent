@@ -1,7 +1,7 @@
 // Logged sets grouped by day. Used by the history page and each exercise's page, which
 // both have #history, #older and #history-error.
 
-import { $, api, attempt, el, exercisePath } from './common.js'
+import { $, api, asDate, attempt, dateOf, el, exercisePath, formatTime, today } from './common.js'
 
 function formatDuration(total) {
   const h = Math.floor(total / 3600)
@@ -20,15 +20,12 @@ function describe(set) {
 // Sets logged for another day have only a date, with no time.
 const hasTime = (set) => set.performed_at.includes('T')
 
-/** When a set was done, in local time. Without the added time, a plain date would be read as UTC. */
-export const dayOf = (set) => new Date(hasTime(set) ? set.performed_at : `${set.performed_at}T00:00`)
-
 /** Whether a set was saved on the day it was done. Only these count toward completing a plan. */
-export const loggedSameDay = (set) => new Date(set.created_at).toDateString() === dayOf(set).toDateString()
+export const loggedSameDay = (set) => dateOf(set.created_at) === dateOf(set.performed_at)
 
 /** Newest day first, then newest set first, with sets that have no time last. */
-const newestFirst = (a, b) => new Date(dayOf(b)).setHours(0, 0, 0, 0) - new Date(dayOf(a)).setHours(0, 0, 0, 0) ||
-  hasTime(b) - hasTime(a) || dayOf(b) - dayOf(a) || b.id - a.id
+const newestFirst = (a, b) => dateOf(b.performed_at).localeCompare(dateOf(a.performed_at)) ||
+  hasTime(b) - hasTime(a) || b.performed_at.localeCompare(a.performed_at) || b.id - a.id
 
 /** Without an exerciseId, shows every exercise's sets and names each one. */
 export function createHistory({ exerciseId, onChange = () => {} } = {}) {
@@ -54,23 +51,23 @@ export function createHistory({ exerciseId, onChange = () => {} } = {}) {
     sets.sort(newestFirst)
     let day, list
     for (const set of sets) {
-      const date = dayOf(set)
-      if (date.toDateString() !== day) {
-        day = date.toDateString()
+      const date = dateOf(set.performed_at)
+      if (date !== day) {
+        day = date
         list = el('ul')
-        const title = day === new Date().toDateString() ? 'Today'
-          : date.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })
+        const title = day === today() ? 'Today'
+          : asDate(day).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })
         history.append(el('h2', {}, title), list)
       }
-      list.append(row(set, date))
+      list.append(row(set))
     }
     if (!sets.length) history.append(el('p', {}, 'No sets logged yet.'))
     $('#older').hidden = !more
     onChange(sets)
   }
 
-  function row(set, date) {
-    const time = hasTime(set) ? date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : ''
+  function row(set) {
+    const time = hasTime(set) ? formatTime(set.performed_at, { hour: 'numeric', minute: '2-digit' }) : ''
     const when = [time, set.logged_by && `via ${set.logged_by}`].filter(Boolean).join(' ')
     const label = exerciseId ? [when]
       : [el('a', { href: exercisePath(set.exercise, set.exercise_public_id) }, set.exercise), el('small', {}, when)]

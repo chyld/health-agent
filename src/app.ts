@@ -98,6 +98,7 @@ export async function buildApp(db: DB, options: { mediaDir: string; logger?: boo
     return {
       username: user?.username ?? null,
       timezone: user?.timezone ?? null,
+      timezone_automatic: user?.timezone_automatic !== 0,
       has_users: db.prepare('SELECT 1 FROM users LIMIT 1').get() !== undefined,
     }
   })
@@ -234,10 +235,12 @@ export async function buildApp(db: DB, options: { mediaDir: string; logger?: boo
         .sendFile(media.file, mediaDir, { cacheControl: false })
     })
 
-    api.put<{ Body: { timezone: string } }>('/timezone', body(['timezone'], { timezone: { type: 'string', maxLength: 100 } }),
+    api.put<{ Body: { timezone: string; automatic: boolean } }>('/timezone',
+      body(['timezone', 'automatic'], { timezone: { type: 'string', maxLength: 100 }, automatic: { type: 'boolean' } }),
       async (req, reply) => {
         if (!isTimeZone(req.body.timezone)) return reply.code(400).send({ message: 'Unknown time zone' })
-        db.prepare('UPDATE users SET timezone = ? WHERE id = ?').run(req.body.timezone, req.user.id)
+        db.prepare('UPDATE users SET timezone = ?, timezone_automatic = ? WHERE id = ?')
+          .run(req.body.timezone, Number(req.body.automatic), req.user.id)
         return reply.code(204).send()
       })
 
