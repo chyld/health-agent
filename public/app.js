@@ -1,5 +1,5 @@
 import { $, api, el, kinds, mediaElement, onSubmit, tagFilter, today } from './common.js'
-import { dayOf } from './history.js'
+import { dayOf, loggedSameDay } from './history.js'
 import { loadUser } from './topbar.js'
 
 const inputs = {
@@ -141,7 +141,7 @@ async function loadPlan() {
 function renderPlan() {
   const planned = plan.map((id) => exercises.find((e) => e.id === id)).filter((e) => e && !e.hidden_at)
   const now = new Date().toDateString()
-  const todaysSets = recentSets.filter((s) => dayOf(s).toDateString() === now)
+  const todaysSets = recentSets.filter((s) => dayOf(s).toDateString() === now && loggedSameDay(s))
   let done = 0
   $('#today-list').replaceChildren(...planned.map((exercise) => {
     const count = todaysSets.filter((s) => s.exercise_id === exercise.id).length

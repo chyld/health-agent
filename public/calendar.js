@@ -1,5 +1,5 @@
 import { $, api, el, tagOf, tags } from './common.js'
-import { dayOf } from './history.js'
+import { dayOf, loggedSameDay } from './history.js'
 import './topbar.js'
 
 const firstOfMonth = (date) => new Date(date.getFullYear(), date.getMonth(), 1)
@@ -10,7 +10,7 @@ let month = firstOfMonth(new Date())
 
 const dot = (tag) => el('span', { className: `dot ${tag ? `tag-${tag.color}` : ''}` })
 
-/** Whether every exercise in the plan for that day was logged. */
+/** Whether every exercise in the plan for that day was logged, on the day itself. */
 function planCompleted(date, sets, plans, exercises) {
   const plan = plans.find((p) => p.from_date <= isoDate(date)) // newest first
   // Hidden exercises can't be logged, so they don't count from the day they were hidden.
@@ -18,7 +18,7 @@ function planCompleted(date, sets, plans, exercises) {
     const hiddenAt = exercises.find((e) => e.id === id)?.hidden_at
     return !hiddenAt || isoDate(new Date(hiddenAt)) > isoDate(date)
   })
-  return needed.length > 0 && needed.every((id) => sets.some((s) => s.exercise_id === id))
+  return needed.length > 0 && needed.every((id) => sets.some((s) => s.exercise_id === id && loggedSameDay(s)))
 }
 
 function dayCell(date, sets, note, completed) {

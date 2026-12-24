@@ -23,6 +23,9 @@ const hasTime = (set) => set.performed_at.includes('T')
 /** When a set was done, in local time. Without the added time, a plain date would be read as UTC. */
 export const dayOf = (set) => new Date(hasTime(set) ? set.performed_at : `${set.performed_at}T00:00`)
 
+/** Whether a set was saved on the day it was done. Only these count toward completing a plan. */
+export const loggedSameDay = (set) => new Date(set.created_at).toDateString() === dayOf(set).toDateString()
+
 /** Newest day first, then newest set first, with sets that have no time last. */
 const newestFirst = (a, b) => new Date(dayOf(b)).setHours(0, 0, 0, 0) - new Date(dayOf(a)).setHours(0, 0, 0, 0) ||
   hasTime(b) - hasTime(a) || dayOf(b) - dayOf(a) || b.id - a.id

@@ -8,7 +8,7 @@ export type DayFields = { weight_lb?: number; calories_in?: number; calories_out
 export type LoggedSet = {
   id: number; exercise_id: number; exercise: string; exercise_public_id: string; kind: Kind; performed_at: string
   reps: number | null; weight_lb: number | null; duration_seconds: number | null; distance_miles: number | null
-  logged_by: string | null
+  logged_by: string | null; created_at: string
 }
 export type Day = { date: string; weight_lb: number | null; calories_in: number | null; calories_out: number | null }
 
@@ -42,7 +42,7 @@ export class LogError extends Error {
 
 const SET = `
   SELECT sets.id, exercise_id, exercises.name AS exercise, public_id AS exercise_public_id, kind, performed_at,
-    reps, weight_lb, duration_seconds, distance_miles, logged_by
+    reps, weight_lb, duration_seconds, distance_miles, logged_by, created_at
   FROM sets JOIN exercises ON exercises.id = exercise_id WHERE user_id = ?`
 const DAY = 'SELECT date, weight_lb, calories_in, calories_out FROM days WHERE user_id = ?'
 
@@ -62,7 +62,7 @@ export function listSets(db: DB, userId: number, { exerciseId = null, before, li
 
 /** Dates compare correctly with both kinds of performed_at, since each starts with a date. */
 export const listCalendar = (db: DB, userId: number, from: string, before: string) => db.prepare(`
-  SELECT performed_at, exercise_id, exercises.name AS exercise, tag FROM sets JOIN exercises ON exercises.id = exercise_id
+  SELECT performed_at, created_at, exercise_id, exercises.name AS exercise, tag FROM sets JOIN exercises ON exercises.id = exercise_id
   WHERE user_id = ? AND performed_at >= ? AND performed_at < ? ORDER BY performed_at, sets.id
 `).all(userId, from, before)
 

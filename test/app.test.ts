@@ -201,7 +201,10 @@ test('calendar: every set in a range, with its tag', async () => {
     await ann('POST', '/sets', { exercise_id: run.id, reps: 1, date })
   }
   const url = '/calendar?from=2026-01-01&before=2026-02-01'
-  assert.deepEqual((await ann('GET', url)).body, ['2026-01-01', '2026-01-31'].map((performed_at) => ({ performed_at, exercise_id: run.id, exercise: 'Run', tag: 'Cardio' })))
+  const found = (await ann('GET', url)).body
+  // When it was saved, which decides whether it counts toward that day's plan.
+  for (const set of found) assert.ok(Math.abs(Date.now() - Date.parse(set.created_at)) < 60_000)
+  assert.deepEqual(found.map(({ created_at, ...set }: any) => set), ['2026-01-01', '2026-01-31'].map((performed_at) => ({ performed_at, exercise_id: run.id, exercise: 'Run', tag: 'Cardio' })))
   assert.deepEqual((await bob('GET', url)).body, [])
   assert.equal((await ann('GET', '/calendar?from=2026-01-01')).status, 400)
 })

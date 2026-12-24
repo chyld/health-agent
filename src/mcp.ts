@@ -71,7 +71,7 @@ function buildServer(db: DB, agent: Agent, log: FastifyInstance['log']): McpServ
   /** Whether this agent just logged these same sets, as when a call is retried after a timeout. */
   function isRepeat(exerciseId: number, sets: SetFields[], date?: string) {
     const last = (db.prepare('SELECT * FROM sets WHERE exercise_id = ? ORDER BY id DESC LIMIT ?')
-      .all(exerciseId, sets.length) as (LoggedSet & { created_at: string })[]).reverse()
+      .all(exerciseId, sets.length) as LoggedSet[]).reverse()
     const since = new Date(Date.now() - REPEAT_WINDOW_MS).toISOString()
     return last.length === sets.length && last.every((s, i) => s.logged_by === agent.name && s.created_at >= since &&
       s.performed_at === (date ?? s.created_at) &&
