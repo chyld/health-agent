@@ -19,7 +19,7 @@ There is no sign-up page. Manage users from the command line:
 
 `passwd` also logs that user out everywhere. `delete` removes all their data.
 
-New users start with a few exercise tags, which they can change on the Exercises page.
+New users start with a few exercise tags, which they can change on the Tags page.
 
 ## Data
 

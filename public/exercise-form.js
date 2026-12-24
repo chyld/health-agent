@@ -1,4 +1,4 @@
-// Pieces shared by the add form on /exercises and the edit form on an exercise's own page.
+// Pieces shared by /exercises/new and the edit form on an exercise's own page.
 
 import { api, attempt, el, kinds, tagToggles } from './common.js'
 
@@ -34,16 +34,13 @@ export async function uploadFiles(exercise, files, button) {
 }
 
 /** Tag buttons for an exercise form, plus a box to create a new one, which is added to tags. */
-export function tagPicker(tags, selected, errorBox, onNewTag = () => {}) {
+export function tagPicker(tags, selected, errorBox) {
   const toggles = el('div', { className: 'tags' })
   const input = el('input', { maxLength: 30, placeholder: 'New tag', ariaLabel: 'New tag', autocomplete: 'off' })
   const add = el('button', { type: 'button' }, 'Add tag')
   const picker = el('fieldset', { className: 'tag-picker' }, el('legend', {}, 'Tags'), toggles,
     el('div', { className: 'actions' }, input, add))
-  picker.refresh = () => {
-    for (const id of selected) if (!tags.some((t) => t.id === id)) selected.delete(id)
-    toggles.replaceChildren(...tagToggles(tags, selected))
-  }
+  const refresh = () => toggles.replaceChildren(...tagToggles(tags, selected))
   add.addEventListener('click', () => attempt(add, errorBox, async () => {
     const name = input.value.trim().replace(/\s+/g, ' ').toLowerCase()
     if (!name) return
@@ -55,14 +52,13 @@ export function tagPicker(tags, selected, errorBox, onNewTag = () => {}) {
     }
     selected.add(tag.id)
     input.value = ''
-    picker.refresh()
-    onNewTag()
+    refresh()
   }))
   input.addEventListener('keydown', (event) => {
     if (event.key !== 'Enter') return
     event.preventDefault() // or it would submit the whole exercise
     add.click()
   })
-  picker.refresh()
+  refresh()
   return picker
 }

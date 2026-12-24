@@ -26,24 +26,10 @@
     <h1>Exercises</h1>
     <p class="error" id="page-error" role="alert"></p>
 
-    <details class="panel" id="add">
-      <summary>Add an exercise</summary>
-      <form id="exercise-form">
-        <label>New exercise <input name="name" maxlength="100" placeholder="Bench Press" autocomplete="off" required></label>
-        <label>Type <select name="kind"></select></label>
-        <label>Description <textarea name="description" maxlength="5000" rows="3"></textarea></label>
-        <label>Photos and videos <input name="files" type="file" multiple></label>
-        <div id="new-tags"></div>
-        <button class="primary">Add exercise</button>
-        <p class="error" role="alert"></p>
-      </form>
-    </details>
-
-    <details class="panel" id="tag-manager">
-      <summary>Edit tags</summary>
-      <p class="error" id="tag-error" role="alert"></p>
-      <ul id="tag-list"></ul>
-    </details>
+    <div class="actions">
+      <a class="button primary" href="/exercises/new">New exercise</a>
+      <a class="button" href="/tags">Edit tags</a>
+    </div>
 
     <div class="tags" id="tag-filter" role="group" aria-label="Filter by tag"></div>
     <p id="empty" hidden></p>

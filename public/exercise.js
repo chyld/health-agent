@@ -94,6 +94,9 @@ try {
   await history.load()
   showDetails()
   $('#details').hidden = false
+  // A photo or video that failed to upload on /exercises/new
+  $('#page-error').textContent = sessionStorage.getItem('notice') ?? ''
+  sessionStorage.removeItem('notice')
 } catch (err) {
   $('#page-error').textContent = err.message
 }

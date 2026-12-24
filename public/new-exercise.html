@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>New exercise</title>
+  <link rel="icon" href="/icon.svg">
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/new-exercise.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/"><img src="/icon.svg" alt="">Exercise tracker</a>
+    <nav aria-label="Pages">
+      <a class="nav-log" href="/">Log</a>
+      <a class="nav-daily" href="/daily">Daily</a>
+      <a class="nav-exercises" href="/exercises" aria-current="true">Exercises</a>
+      <a class="nav-tables" href="/tables">Tables</a>
+    </nav>
+    <span id="username"></span>
+    <button id="logout">Log out</button>
+    <span class="error" id="logout-error" role="alert"></span>
+  </header>
+
+  <main>
+    <h1>New exercise</h1>
+    <p class="error" id="page-error" role="alert"></p>
+
+    <form id="exercise-form">
+      <label>Name <input name="name" maxlength="100" placeholder="Bench Press" autocomplete="off" required></label>
+      <label>Type <select name="kind"></select></label>
+      <label>Description <textarea name="description" maxlength="5000" rows="3"></textarea></label>
+      <label>Photos and videos <input name="files" type="file" multiple></label>
+      <div id="new-tags"></div>
+      <button class="primary">Add exercise</button>
+      <p class="error" role="alert"></p>
+    </form>
+  </main>
+</body>
+</html>

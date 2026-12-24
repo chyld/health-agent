@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Tags</title>
+  <link rel="icon" href="/icon.svg">
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/tags.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/"><img src="/icon.svg" alt="">Exercise tracker</a>
+    <nav aria-label="Pages">
+      <a class="nav-log" href="/">Log</a>
+      <a class="nav-daily" href="/daily">Daily</a>
+      <a class="nav-exercises" href="/exercises" aria-current="true">Exercises</a>
+      <a class="nav-tables" href="/tables">Tables</a>
+    </nav>
+    <span id="username"></span>
+    <button id="logout">Log out</button>
+    <span class="error" id="logout-error" role="alert"></span>
+  </header>
+
+  <main>
+    <h1>Tags</h1>
+
+    <form id="tag-form">
+      <div class="tag-fields">
+        <label>New tag <input name="name" maxlength="30" autocomplete="off" required></label>
+        <label>Color <select name="color"><option value="">Auto</option></select></label>
+      </div>
+      <button class="primary">Add tag</button>
+      <p class="error" role="alert"></p>
+    </form>
+
+    <section aria-label="Your tags">
+      <p class="error" id="tag-error" role="alert"></p>
+      <p id="empty" hidden>No tags yet.</p>
+      <ul id="tag-list"></ul>
+    </section>
+  </main>
+</body>
+</html>

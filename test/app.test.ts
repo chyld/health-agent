@@ -212,10 +212,11 @@ test('media: upload, stream, list, delete, and keep private', async () => {
 
 test('pages are served', async () => {
   const { app } = await setup()
-  for (const url of ['/', '/daily', '/exercises', '/exercises/squat-k7m2x9qf4t', '/tables']) {
+  for (const url of ['/', '/daily', '/tags', '/exercises', '/exercises/new', '/exercises/squat-k7m2x9qf4t', '/tables']) {
     const res = await app.inject(url)
     assert.equal(res.statusCode, 200, url)
     assert.match(res.headers['content-type'] as string, /text\/html/)
+    if (url === '/exercises/new') assert.match(res.body, /id="exercise-form"/)
   }
 })
 
