@@ -4,7 +4,15 @@ import type { DB } from './db.ts'
 
 export type Agent = { id: number; name: string; user_id: number; username: string }
 
+export const agentNamePattern = /^[\w.-]{1,50}$/
+export const agentNameRule = 'Agent names can use letters, numbers, dots, dashes and underscores (50 at most)'
+
 const hashToken = (token: string) => createHash('sha256').update(token).digest('hex')
+
+export type AgentInfo = { id: number; name: string; created_at: string; last_used_at: string | null }
+
+export const listAgents = (db: DB, userId: number) =>
+  db.prepare('SELECT id, name, created_at, last_used_at FROM agents WHERE user_id = ? ORDER BY id').all(userId) as AgentInfo[]
 
 /** Returns the token, which can't be shown again: only its hash is stored. */
 export function addAgent(db: DB, userId: number, name: string): string {

@@ -1,6 +1,6 @@
 import { createInterface } from 'node:readline'
 import { Writable } from 'node:stream'
-import { addAgent } from './agents.ts'
+import { addAgent, agentNamePattern, agentNameRule } from './agents.ts'
 import { hashPassword, MIN_PASSWORD } from './auth.ts'
 import { isUniqueViolation, openDb, transaction } from './db.ts'
 import { mediaDirFor, removeMedia } from './media.ts'
@@ -51,11 +51,11 @@ async function askPassword(): Promise<string> {
   return hashPassword(password)
 }
 
-function checkName(name: string, what: string): string {
-  if (!/^[\w.-]{1,50}$/.test(name)) {
-    throw new CliError(`${what} can use letters, numbers, dots, dashes and underscores (50 at most)`)
+function checkUsername(username: string): string {
+  if (!/^[\w.-]{1,50}$/.test(username)) {
+    throw new CliError('Usernames can use letters, numbers, dots, dashes and underscores (50 at most)')
   }
-  return name
+  return username
 }
 
 const dbPath = process.env.DB_PATH ?? 'exercise.db'
@@ -86,7 +86,7 @@ const commands: Record<string, { args: number; run: (...args: string[]) => void 
   add: {
     args: 1,
     async run(username) {
-      checkName(username, 'Usernames')
+      checkUsername(username)
       if (db.prepare('SELECT 1 FROM users WHERE username = ?').get(username)) {
         throw new CliError(`"${username}" is already taken`)
       }
@@ -123,7 +123,7 @@ const commands: Record<string, { args: number; run: (...args: string[]) => void 
     args: 2,
     run(username, newName) {
       const user = findUser(username)
-      checkName(newName, 'Usernames')
+      checkUsername(newName)
       orTaken(newName, () => db.prepare('UPDATE users SET username = ? WHERE id = ?').run(newName, user.id))
       console.log(`Renamed ${user.username} to ${newName}`)
     },
@@ -146,7 +146,7 @@ const commands: Record<string, { args: number; run: (...args: string[]) => void 
     args: 2,
     run(username, agent) {
       const user = findUser(username)
-      checkName(agent, 'Agent names')
+      if (!agentNamePattern.test(agent)) throw new CliError(agentNameRule)
       const token = orTaken(agent, () => addAgent(db, user.id, agent))
       console.log(`${agent} can now read and log ${user.username}'s exercises. Its token, which won't be shown again:\n\n${token}\n`)
     },

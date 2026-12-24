@@ -23,7 +23,8 @@ New users start with a few exercise tags, which they can change on the Tags page
 
 ## Agents
 
-AI agents can log and read exercises through the MCP server at `/mcp`. Give each agent its own token:
+AI agents can log and read exercises through the MCP server at `/mcp`. Give each agent its own token, on your
+profile page (click your username) or from the command line:
 
     docker compose exec app user agent-add <username> <agent name>
     docker compose exec app user agent-list

@@ -4,6 +4,7 @@ import fastifyStatic from '@fastify/static'
 import Fastify, { type FastifyInstance, type FastifyReply } from 'fastify'
 import { join } from 'node:path'
 import type { Readable } from 'node:stream'
+import { addAgent, agentNamePattern, agentNameRule, listAgents } from './agents.ts'
 import { login, logout, SESSION_DAYS, sessionUser, type User } from './auth.ts'
 import { isUniqueViolation, transaction, type DB } from './db.ts'
 import { daySchema, fieldsFor, listDays, listSets, logDay, logSets, setSchema, type DayFields, type Kind, type SetFields } from './log.ts'
@@ -82,6 +83,7 @@ export async function buildApp(db: DB, options: { mediaDir: string; logger?: boo
   app.get('/daily', (_req, reply) => reply.sendFile('daily.html'))
   app.get('/exercises', (_req, reply) => reply.sendFile('exercises.html'))
   app.get('/exercises/new', (_req, reply) => reply.sendFile('new-exercise.html'))
+  app.get('/profile', (_req, reply) => reply.sendFile('profile.html'))
   app.get('/tags', (_req, reply) => reply.sendFile('tags.html'))
   app.get('/exercises/:ref', (_req, reply) => reply.sendFile('exercise.html'))
 
@@ -270,6 +272,26 @@ export async function buildApp(db: DB, options: { mediaDir: string; logger?: boo
       // no-cache still allows a quick 304, but checks the login each time.
       return reply.header('Cache-Control', 'private, no-cache')
         .sendFile(media.file, mediaDir, { cacheControl: false })
+    })
+
+    api.get('/agents', async (req) => listAgents(db, req.user.id))
+
+    // The only response that includes the token.
+    api.post<{ Body: { name: string } }>('/agents', body(['name'], { name }), async (req, reply) => {
+      const agentName = req.body.name.trim()
+      if (!agentNamePattern.test(agentName)) return reply.code(400).send({ message: agentNameRule })
+      try {
+        const token = addAgent(db, req.user.id, agentName)
+        return reply.code(201).send({ ...listAgents(db, req.user.id).at(-1), token })
+      } catch (err) {
+        if (isUniqueViolation(err)) return reply.code(409).send({ message: 'You already have an agent with that name' })
+        throw err
+      }
+    })
+
+    api.delete<{ Params: { id: string } }>('/agents/:id', async (req, reply) => {
+      const { changes } = db.prepare('DELETE FROM agents WHERE id = ? AND user_id = ?').run(Number(req.params.id), req.user.id)
+      return changes ? reply.code(204).send() : reply.code(404).send({ message: 'Agent not found' })
     })
 
     api.get('/days', async (req) => listDays(db, req.user.id))

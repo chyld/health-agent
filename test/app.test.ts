@@ -48,6 +48,7 @@ test('data routes need a session, and expired sessions do not count', async () =
     ['GET', '/api/sets'], ['POST', '/api/sets'],
     ['POST', '/api/exercises/1/media'], ['GET', '/api/tags'], ['POST', '/api/tags'], ['PATCH', '/api/tags/1'],
     ['GET', '/api/days'], ['PATCH', '/api/days/2026-01-01'],
+    ['GET', '/api/agents'], ['POST', '/api/agents'], ['DELETE', '/api/agents/1'],
     ['GET', '/api/media/1']] as const) {
     assert.equal((await app.inject({ method, url })).statusCode, 401, `${method} ${url}`)
   }
@@ -203,7 +204,7 @@ test('media: upload, stream, list, and keep private', async () => {
 
 test('pages are served', async () => {
   const { app } = await setup()
-  for (const url of ['/', '/daily', '/tags', '/exercises', '/exercises/new', '/exercises/squat-k7m2x9qf4t']) {
+  for (const url of ['/', '/daily', '/profile', '/tags', '/exercises', '/exercises/new', '/exercises/squat-k7m2x9qf4t']) {
     const res = await app.inject(url)
     assert.equal(res.statusCode, 200, url)
     assert.match(res.headers['content-type'] as string, /text\/html/)
@@ -278,6 +279,28 @@ test('tags: create, color, attach, rename, and keep private', async () => {
   assert.equal((await ann('DELETE', `/tags/${strength.id}`)).status, 404)
   assert.equal((await ann('GET', '/tags')).body.length, 2)
   assert.deepEqual((await ann('PATCH', url, { tag_ids: [] })).body.tag_ids, [])
+})
+
+test('agents: create a token once, list, remove, and keep private', async () => {
+  const { app, as } = await setup()
+  const ann = await as('ann')
+  const bob = await as('bob')
+  const { status, body } = await ann('POST', '/agents', { name: ' grok ' })
+  assert.equal(status, 201)
+  assert.equal(body.name, 'grok')
+  const works = async () => (await app.inject({ method: 'POST', url: '/mcp', payload: {}, headers: { authorization: `Bearer ${body.token}` } })).statusCode !== 401
+  assert.ok(await works())
+
+  assert.equal((await ann('POST', '/agents', { name: 'Grok' })).status, 409)
+  assert.equal((await ann('POST', '/agents', { name: 'two words' })).status, 400)
+  const [listed, ...others] = (await ann('GET', '/agents')).body
+  assert.deepEqual([Object.keys(listed), others], [['id', 'name', 'created_at', 'last_used_at'], []], 'never lists the token')
+
+  assert.deepEqual((await bob('GET', '/agents')).body, [])
+  assert.equal((await bob('DELETE', `/agents/${body.id}`)).status, 404)
+  assert.ok(await works())
+  assert.equal((await ann('DELETE', `/agents/${body.id}`)).status, 204)
+  assert.equal(await works(), false)
 })
 
 test('one exercise and its sets', async () => {
