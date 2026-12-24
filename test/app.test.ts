@@ -247,7 +247,13 @@ test('plan: ordered, replaced as a whole, and private', async () => {
   await ann('PUT', '/plan', { date: '2026-01-07', exercise_ids: [a, b] })
   await ann('PUT', '/plan', { date: '2026-01-08', exercise_ids: [a] })
   await ann('PUT', '/plan', { date: '2026-01-07', exercise_ids: [c] })
-  assert.deepEqual((await ann('GET', '/plans')).body, [{ from_date: '2026-01-07', exercise_ids: [c] }, { from_date: '2026-01-05', exercise_ids: [] }])
+  assert.deepEqual((await ann('GET', '/plans')).body, [{ from_date: '2026-01-07', exercise_ids: [c] }])
+  // Many changes in a day make one entry, and changing it back makes none.
+  for (const exercise_ids of [[a], [a, b], [b]]) await ann('PUT', '/plan', { date: '2026-01-09', exercise_ids })
+  assert.deepEqual((await ann('GET', '/plans')).body.map((p: any) => p.exercise_ids), [[b], [c]])
+  for (const exercise_ids of [[a], [b]]) await ann('PUT', '/plan', { date: '2026-01-10', exercise_ids })
+  assert.deepEqual((await ann('GET', '/plans')).body.map((p: any) => p.from_date), ['2026-01-09', '2026-01-07'])
+  await ann('PUT', '/plan', { date: '2026-01-09', exercise_ids: [c] })
   assert.deepEqual((await ann('GET', '/plan')).body, [c])
   assert.equal((await ann('PUT', '/plan', { date: '2999-01-01', exercise_ids: [] })).status, 400)
 })
@@ -296,7 +302,7 @@ test('media: upload, stream, list, and keep private', async () => {
 
 test('pages are served', async () => {
   const { app } = await setup()
-  for (const url of ['/', '/daily', '/profile', '/tags', '/calendar', '/history', '/notes', '/exercises', '/exercises/new', '/exercises/squat-k7m2x9qf4t']) {
+  for (const url of ['/', '/daily', '/profile', '/tags', '/calendar', '/history', '/notes', '/plans', '/exercises', '/exercises/new', '/exercises/squat-k7m2x9qf4t']) {
     const res = await app.inject(url)
     assert.equal(res.statusCode, 200, url)
     assert.match(res.headers['content-type'] as string, /text\/html/)

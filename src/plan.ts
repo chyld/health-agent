@@ -13,7 +13,10 @@ export const listPlans = (db: DB, userId: number): Plan[] => db.prepare(`
 
 export const getPlan = (db: DB, userId: number): number[] => listPlans(db, userId)[0]?.exercise_ids ?? []
 
-/** Replaces the plan from this date on, which is today where the user is. Earlier days keep the plan they had. */
+/**
+ * Replaces the plan from this date on, which is today where the user is. Earlier days keep
+ * the plan they had. Saving again on the same day replaces that day's, so there's at most one a day.
+ */
 export function savePlan(db: DB, userId: number, date: string, exerciseIds: number[]): number[] {
   checkDate(date)
   const find = db.prepare('SELECT 1 FROM exercises WHERE id = ? AND user_id = ?')
@@ -21,6 +24,8 @@ export function savePlan(db: DB, userId: number, date: string, exerciseIds: numb
   transaction(db, () => {
     // There can be a later one if the user has just flown west. It would hide this one.
     db.prepare('DELETE FROM plans WHERE user_id = ? AND from_date >= ?').run(userId, date)
+    // Changing it back on the same day is no change at all.
+    if (getPlan(db, userId).join() === exerciseIds.join()) return
     db.prepare('INSERT INTO plans (user_id, from_date, exercise_ids) VALUES (?, ?, ?)').run(userId, date, JSON.stringify(exerciseIds))
   })
   return exerciseIds
