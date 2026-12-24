@@ -46,9 +46,9 @@ test('data routes need a session, and expired sessions do not count', async () =
   const { app, db, as } = await setup()
   for (const [method, url] of [['GET', '/api/exercises'], ['POST', '/api/exercises'], ['GET', '/api/exercises/1'], ['PATCH', '/api/exercises/1'],
     ['GET', '/api/sets'], ['POST', '/api/sets'],
-    ['POST', '/api/exercises/1/media'], ['GET', '/api/tags'], ['POST', '/api/tags'], ['PATCH', '/api/tags/1'], ['DELETE', '/api/tags/1'],
+    ['POST', '/api/exercises/1/media'], ['GET', '/api/tags'], ['POST', '/api/tags'], ['PATCH', '/api/tags/1'],
     ['GET', '/api/days'], ['PATCH', '/api/days/2026-01-01'],
-    ['GET', '/api/media/1'], ['DELETE', '/api/media/1']] as const) {
+    ['GET', '/api/media/1']] as const) {
     assert.equal((await app.inject({ method, url })).statusCode, 401, `${method} ${url}`)
   }
   const ann = await as('ann')
@@ -168,7 +168,7 @@ test('exercises have a description', async () => {
   assert.equal((await ann('PATCH', `/exercises/${made.id}`, { description: '' })).body.description, '')
 })
 
-test('media: upload, stream, list, delete, and keep private', async () => {
+test('media: upload, stream, list, and keep private', async () => {
   const { app, as, mediaDir } = await setup()
   const cookie = async (username: string) => {
     const res = await app.inject({ method: 'POST', url: '/api/login', payload: { username, password: 'correct horse' } })
@@ -195,11 +195,10 @@ test('media: upload, stream, list, delete, and keep private', async () => {
   assert.equal((await upload(annCookie, 'image/png', Buffer.alloc(0))).statusCode, 400)
   assert.equal((await upload(bobCookie, 'image/png', Buffer.from('x'))).statusCode, 404)
   assert.equal((await app.inject({ url, cookies: bobCookie })).statusCode, 404)
-  assert.equal((await app.inject({ method: 'DELETE', url, cookies: bobCookie })).statusCode, 404)
   assert.equal(readdirSync(mediaDir).length, 2)
-
-  assert.equal((await app.inject({ method: 'DELETE', url, cookies: annCookie })).statusCode, 204)
-  assert.equal(readdirSync(mediaDir).length, 1)
+  // Files stay once uploaded.
+  assert.equal((await app.inject({ method: 'DELETE', url, cookies: annCookie })).statusCode, 404)
+  assert.equal(readdirSync(mediaDir).length, 2)
 })
 
 test('pages are served', async () => {
@@ -241,7 +240,7 @@ test('days: partial updates merge, null clears, and users are separate', async (
   assert.equal((await ann('GET', '/days')).body.length, 2)
 })
 
-test('tags: create, color, attach, rename, delete, and keep private', async () => {
+test('tags: create, color, attach, rename, and keep private', async () => {
   const { as } = await setup()
   const ann = await as('ann')
   const bob = await as('bob')
@@ -264,13 +263,13 @@ test('tags: create, color, attach, rename, delete, and keep private', async () =
   const after = (await ann('GET', '/exercises')).body
   assert.deepEqual(after.map((e: any) => [e.name, e.tag_ids]), [['Back Squat', [lower.id, strength.id]]])
   assert.equal((await bob('PATCH', `/tags/${lower.id}`, { color: 'blue' })).status, 404)
-  assert.equal((await bob('DELETE', `/tags/${lower.id}`)).status, 404)
 
   assert.deepEqual((await ann('PATCH', `/tags/${lower.id}`, { name: 'Legs', color: 'blue' })).body,
     { id: lower.id, name: 'legs', color: 'blue', exercise_count: 1 })
   assert.equal((await ann('PATCH', `/tags/${lower.id}`, { name: 'strength' })).status, 409)
-  assert.equal((await ann('DELETE', `/tags/${strength.id}`)).status, 204)
-  assert.deepEqual((await ann('GET', '/exercises')).body[0].tag_ids, [lower.id])
+  // Tags can be taken off an exercise but not deleted.
+  assert.equal((await ann('DELETE', `/tags/${strength.id}`)).status, 404)
+  assert.equal((await ann('GET', '/tags')).body.length, 2)
   assert.deepEqual((await ann('PATCH', url, { tag_ids: [] })).body.tag_ids, [])
 })
 

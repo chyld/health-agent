@@ -1,4 +1,4 @@
-import { $, api, attempt, confirmButton, el, exercisePath, kinds, mediaElement, tagChip } from './common.js'
+import { $, api, attempt, el, exercisePath, kinds, mediaElement, tagChip } from './common.js'
 import { checkFiles, kindOptions, mediaTypes, tagPicker, uploadFiles } from './exercise-form.js'
 import { createHistory } from './history.js'
 import './topbar.js'
@@ -42,7 +42,7 @@ function edit() {
   form.append(
     el('label', {}, 'Description', description),
     tagPicker(tags, selected, errorBox),
-    el('div', { className: 'media' }, ...exercise.media.map((m, i) => editableMedia(m, i, errorBox))),
+    el('div', { className: 'media' }, ...exercise.media.map((m, i) => mediaElement(exercise, m, i))),
     el('label', {}, 'Add photos and videos', files),
     el('div', { className: 'actions' }, save, cancel),
     errorBox)
@@ -62,17 +62,6 @@ function edit() {
   $('#editor').replaceChildren(form)
   $('#editor').hidden = false
   name.focus()
-}
-
-function editableMedia(media, index, errorBox) {
-  const item = el('div', {}, mediaElement(exercise, media, index))
-  item.append(confirmButton('Remove', `Remove ${media.type.startsWith('video/') ? 'video' : 'photo'} ${index + 1}`,
-    errorBox, async () => {
-      await api('DELETE', `/media/${media.id}`)
-      exercise.media = exercise.media.filter((m) => m !== media)
-      item.remove()
-    }))
-  return item
 }
 
 $('#edit').addEventListener('click', edit)

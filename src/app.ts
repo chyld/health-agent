@@ -240,11 +240,6 @@ export async function buildApp(db: DB, options: { mediaDir: string; logger?: boo
         return db.prepare(`${TAG} AND id = ?`).get(req.user.id, id)
       })
 
-    api.delete<{ Params: { id: string } }>('/tags/:id', async (req, reply) => {
-      const { changes } = db.prepare('DELETE FROM tags WHERE id = ? AND user_id = ?').run(Number(req.params.id), req.user.id)
-      return changes ? reply.code(204).send() : reply.code(404).send({ message: 'Tag not found' })
-    })
-
     // An upload is the raw file as the request body, streamed straight to disk.
     await api.register(async (uploads) => {
       uploads.removeAllContentTypeParsers()
@@ -289,14 +284,6 @@ export async function buildApp(db: DB, options: { mediaDir: string; logger?: boo
       // no-cache still allows a quick 304, but checks the login each time.
       return reply.header('Cache-Control', 'private, no-cache')
         .sendFile(media.file, mediaDir, { cacheControl: false })
-    })
-
-    api.delete<{ Params: { id: string } }>('/media/:id', async (req, reply) => {
-      const media = findMedia(req.user.id, Number(req.params.id))
-      if (!media) return reply.code(404).send({ message: 'File not found' })
-      db.prepare('DELETE FROM media WHERE id = ?').run(media.id)
-      await removeMedia(mediaDir, media.file)
-      return reply.code(204).send()
     })
 
     const DAY = 'SELECT date, weight_lb, calories_in, calories_out FROM days WHERE user_id = ?'

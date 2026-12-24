@@ -1,4 +1,4 @@
-import { $, api, attempt, confirmButton, el, onSubmit, tagChip } from './common.js'
+import { $, api, attempt, el, onSubmit, tagChip } from './common.js'
 import './topbar.js'
 
 // The same list as tagColors in src/tags.ts.
@@ -17,14 +17,9 @@ function tagRow(tag) {
   const color = el('select', { name: 'color', ariaLabel: `Color of ${tag.name}` }, ...colorOptions())
   color.value = tag.color
   const save = el('button', {}, 'Save')
-  const remove = confirmButton('Delete', `Delete tag ${tag.name}`, $('#tag-error'), async () => {
-    await api('DELETE', `/tags/${tag.id}`)
-    tags.splice(tags.indexOf(tag), 1)
-    render()
-  })
   const chip = tagChip(tag)
   color.addEventListener('change', () => { chip.className = `tag tag-${color.value}` })
-  const form = el('form', {}, el('span', { className: 'preview' }, chip), name, color, save, remove)
+  const form = el('form', {}, el('span', { className: 'preview' }, chip), name, color, save)
   form.addEventListener('submit', (event) => {
     event.preventDefault()
     attempt(save, $('#tag-error'), async () => {

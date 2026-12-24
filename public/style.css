@@ -88,7 +88,6 @@ button:disabled { opacity: .55; cursor: default; }
 .actions input { flex: 1; width: 0; }
 .error { color: var(--error); margin: 0; font-weight: 500; }
 .error:empty { display: none; }
-.confirm { color: var(--error); border-color: var(--error); }
 code { display: block; margin-top: .4rem; padding: .6rem; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow-x: auto; }
 
 /* Disclosures */
