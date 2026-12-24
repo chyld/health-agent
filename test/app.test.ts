@@ -46,7 +46,7 @@ test('login rejects bad credentials and logout ends the session', async () => {
 test('data routes need a session, and expired sessions do not count', async () => {
   const { app, db, as } = await setup()
   for (const [method, url] of [['GET', '/api/exercises'], ['POST', '/api/exercises'], ['GET', '/api/exercises/1'], ['PATCH', '/api/exercises/1'],
-    ['GET', '/api/sets'], ['POST', '/api/sets'],
+    ['GET', '/api/sets'], ['POST', '/api/sets'], ['GET', '/api/calendar'],
     ['POST', '/api/exercises/1/media'],
     ['GET', '/api/days'], ['PATCH', '/api/days/2026-01-01'],
     ['GET', '/api/agents'], ['POST', '/api/agents'], ['DELETE', '/api/agents/1'],
@@ -192,6 +192,20 @@ test('history is paged, newest first', async () => {
   assert.deepEqual([second.sets.length, second.more], [1, false])
 })
 
+test('calendar: every set in a range, with its tag', async () => {
+  const { as } = await setup()
+  const ann = await as('ann')
+  const bob = await as('bob')
+  const run = (await ann('POST', '/exercises', { name: 'Run', kind: 'reps', tag: 'Cardio' })).body
+  for (const date of ['2025-12-31', '2026-01-31', '2026-01-01', '2026-02-01']) {
+    await ann('POST', '/sets', { exercise_id: run.id, reps: 1, date })
+  }
+  const url = '/calendar?from=2026-01-01&before=2026-02-01'
+  assert.deepEqual((await ann('GET', url)).body, ['2026-01-01', '2026-01-31'].map((performed_at) => ({ performed_at, exercise: 'Run', tag: 'Cardio' })))
+  assert.deepEqual((await bob('GET', url)).body, [])
+  assert.equal((await ann('GET', '/calendar?from=2026-01-01')).status, 400)
+})
+
 test('exercises have a description', async () => {
   const { as } = await setup()
   const ann = await as('ann')
@@ -236,7 +250,7 @@ test('media: upload, stream, list, and keep private', async () => {
 
 test('pages are served', async () => {
   const { app } = await setup()
-  for (const url of ['/', '/daily', '/profile', '/tags', '/exercises', '/exercises/new', '/exercises/squat-k7m2x9qf4t']) {
+  for (const url of ['/', '/daily', '/profile', '/tags', '/calendar', '/exercises', '/exercises/new', '/exercises/squat-k7m2x9qf4t']) {
     const res = await app.inject(url)
     assert.equal(res.statusCode, 200, url)
     assert.match(res.headers['content-type'] as string, /text\/html/)

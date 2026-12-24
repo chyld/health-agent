@@ -7,7 +7,7 @@ import type { Readable } from 'node:stream'
 import { addAgent, agentNamePattern, agentNameRule, listAgents } from './agents.ts'
 import { login, logout, SESSION_DAYS, sessionUser, type User } from './auth.ts'
 import { isUniqueViolation, type DB } from './db.ts'
-import { daySchema, fieldsFor, listDays, listSets, logDay, logSets, setSchema, type DayFields, type Kind, type SetFields } from './log.ts'
+import { daySchema, fieldsFor, listCalendar, listDays, listSets, logDay, logSets, setSchema, type DayFields, type Kind, type SetFields } from './log.ts'
 import { registerMcp } from './mcp.ts'
 import { MAX_MEDIA_BYTES, mediaTypes, removeMedia, saveMedia, TooLargeError } from './media.ts'
 import { newPublicId, publicIdFrom } from './public-id.ts'
@@ -81,6 +81,7 @@ export async function buildApp(db: DB, options: { mediaDir: string; logger?: boo
   })
 
   app.get('/daily', (_req, reply) => reply.sendFile('daily.html'))
+  app.get('/calendar', (_req, reply) => reply.sendFile('calendar.html'))
   app.get('/exercises', (_req, reply) => reply.sendFile('exercises.html'))
   app.get('/exercises/new', (_req, reply) => reply.sendFile('new-exercise.html'))
   app.get('/profile', (_req, reply) => reply.sendFile('profile.html'))
@@ -256,6 +257,12 @@ export async function buildApp(db: DB, options: { mediaDir: string; logger?: boo
       const rows = listSets(db, req.user.id, { before, exerciseId, limit: PAGE_SIZE + 1 })
       return { sets: rows.slice(0, PAGE_SIZE), more: rows.length > PAGE_SIZE }
     })
+
+    // Every set from one date up to, but not including, another. Oldest first.
+    const date = { type: 'string', pattern: '^\\d{4}-\\d\\d-\\d\\d$' }
+    api.get<{ Querystring: { from: string; before: string } }>('/calendar',
+      { schema: { querystring: { type: 'object', required: ['from', 'before'], properties: { from: date, before: date } } } },
+      async (req) => listCalendar(db, req.user.id, req.query.from, req.query.before))
 
     // Send a date only for sets done on another day.
     api.post<{ Body: SetFields & { exercise_id: number; date?: string } }>('/sets',
