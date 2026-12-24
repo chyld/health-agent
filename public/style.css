@@ -1,6 +1,6 @@
 /* The look: a weight room. Plate colors, heavy italic headings, big numbers. */
 :root {
-  color-scheme: light dark;
+  color-scheme: only light; /* so light-dark() always uses its first color. "light dark" would follow the device. */
   --bg: light-dark(#f1f3f6, #0f1216);
   --panel: light-dark(#fff, #181c22);
   --field: light-dark(#f6f8fa, #0f1216);
