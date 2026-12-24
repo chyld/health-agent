@@ -46,7 +46,8 @@ test('data routes need a session, and expired sessions do not count', async () =
   const { app, db, as } = await setup()
   for (const [method, url] of [['GET', '/api/exercises'], ['POST', '/api/exercises'], ['PATCH', '/api/exercises/1'],
     ['GET', '/api/sets'], ['POST', '/api/sets'], ['DELETE', '/api/sets/1'],
-    ['GET', '/api/tables'], ['POST', '/api/exercises/1/media'], ['GET', '/api/media/1'], ['DELETE', '/api/media/1']] as const) {
+    ['GET', '/api/tables'], ['POST', '/api/exercises/1/media'], ['GET', '/api/days'], ['PATCH', '/api/days/2026-01-01'], ['DELETE', '/api/days/2026-01-01'],
+    ['GET', '/api/media/1'], ['DELETE', '/api/media/1']] as const) {
     assert.equal((await app.inject({ method, url })).statusCode, 401, `${method} ${url}`)
   }
   const ann = await as('ann')
@@ -158,10 +159,10 @@ test('tables shows raw rows for the logged-in user only', async () => {
   await ann('POST', '/sets', { exercise_id: id, weight_lb: 225, reps: 5 })
 
   const tables = (await ann('GET', '/tables')).body
-  assert.deepEqual(tables.map((t: any) => [t.name, t.total, t.rows.length]), [['exercises', 1, 1], ['media', 0, 0], ['sets', 1, 1]])
-  assert.equal(tables[2].rows[0].weight_lb, 225)
-  assert.deepEqual(tables[0].columns[0], { name: 'id', type: 'INTEGER' })
-  assert.deepEqual((await bob('GET', '/tables')).body.map((t: any) => t.total), [0, 0, 0])
+  assert.deepEqual(tables.map((t: any) => [t.name, t.total, t.rows.length]), [['days', 0, 0], ['exercises', 1, 1], ['media', 0, 0], ['sets', 1, 1]])
+  assert.equal(tables[3].rows[0].weight_lb, 225)
+  assert.deepEqual(tables[1].columns[0], { name: 'id', type: 'INTEGER' })
+  assert.deepEqual((await bob('GET', '/tables')).body.map((t: any) => t.total), [0, 0, 0, 0])
 })
 
 test('exercises have a description', async () => {
@@ -209,9 +210,38 @@ test('media: upload, stream, list, delete, and keep private', async () => {
 
 test('pages are served', async () => {
   const { app } = await setup()
-  for (const url of ['/', '/exercises', '/tables']) {
+  for (const url of ['/', '/daily', '/exercises', '/tables']) {
     const res = await app.inject(url)
     assert.equal(res.statusCode, 200, url)
     assert.match(res.headers['content-type'] as string, /text\/html/)
   }
+})
+
+test('days: partial updates merge, null clears, and users are separate', async () => {
+  const { as } = await setup()
+  const ann = await as('ann')
+  const bob = await as('bob')
+  const url = '/days/2026-12-23'
+  assert.deepEqual((await ann('PATCH', url, { weight_lb: 180.4 })).body,
+    { date: '2026-12-23', weight_lb: 180.4, calories_in: null, calories_out: null })
+  await ann('PATCH', url, { calories_in: 2200, calories_out: 0 })
+  assert.deepEqual((await ann('PATCH', url, { calories_in: null })).body,
+    { date: '2026-12-23', weight_lb: 180.4, calories_in: null, calories_out: 0 })
+  await ann('PATCH', '/days/2024-02-29', { calories_in: 1 })
+  assert.deepEqual((await ann('GET', '/days')).body.map((d: any) => d.date), ['2026-12-23', '2024-02-29'])
+
+  assert.deepEqual((await bob('GET', '/days')).body, [])
+  assert.equal((await bob('DELETE', url)).status, 404)
+  await bob('PATCH', url, { weight_lb: 150 })
+  assert.equal((await ann('GET', '/days')).body[0].weight_lb, 180.4)
+
+  for (const [path, payload] of [
+    ['/days/2026-02-30', { weight_lb: 1 }], ['/days/today', { weight_lb: 1 }], ['/days/2026-01-01', {}],
+    [url, { weight_lb: null, calories_out: null }], [url, { weight_lb: 0 }], [url, { weight_lb: '180' }],
+    [url, { calories_in: 1.5 }], [url, { calories_out: -1 }], [url, { steps: 1 }],
+  ] as const) {
+    assert.equal((await ann('PATCH', path, payload)).status, 400, `${path} ${JSON.stringify(payload)}`)
+  }
+  assert.equal((await ann('DELETE', url)).status, 204)
+  assert.equal((await ann('GET', '/days')).body.length, 1)
 })

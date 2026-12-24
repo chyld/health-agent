@@ -18,6 +18,7 @@ type Exercise = {
   id: number; name: string; description: string; kind: Kind
   archived_at: string | null; set_count: number; media: Media[]
 }
+type DayFields = { weight_lb?: number | null; calories_in?: number | null; calories_out?: number | null }
 type SetFields = { reps?: number; weight_lb?: number; duration_seconds?: number; distance_miles?: number }
 
 const COOKIE = 'exercise_session'
@@ -36,6 +37,10 @@ const description = { type: 'string', maxLength: 5000 }
 const kind = { enum: Object.keys(fieldsFor) }
 const body = (required: string[], properties: object) =>
   ({ schema: { body: { type: 'object', additionalProperties: false, required, properties } } })
+const isDate = (s: string) => {
+  const date = new Date(`${s}T00:00:00Z`)
+  return /^\d{4}-\d\d-\d\d$/.test(s) && !isNaN(date.getTime()) && date.toISOString().startsWith(s)
+}
 const tidy = (s: string) => s.trim().replace(/\s+/g, ' ')
 
 const EXERCISE = `
@@ -75,6 +80,7 @@ export async function buildApp(db: DB, options: { mediaDir: string; logger?: boo
     }
   })
 
+  app.get('/daily', (_req, reply) => reply.sendFile('daily.html'))
   app.get('/exercises', (_req, reply) => reply.sendFile('exercises.html'))
   app.get('/tables', (_req, reply) => reply.sendFile('tables.html'))
 
@@ -216,9 +222,41 @@ export async function buildApp(db: DB, options: { mediaDir: string; logger?: boo
       return reply.code(204).send()
     })
 
+    const DAY = 'SELECT date, weight_lb, calories_in, calories_out FROM days WHERE user_id = ?'
+
+    api.get('/days', async (req) => db.prepare(`${DAY} ORDER BY date DESC`).all(req.user.id))
+
+    // Creates or updates a day. Fields left out are kept, and null clears one, so logging
+    // calories from one device can't wipe a weight logged from another.
+    api.patch<{ Params: { date: string }; Body: DayFields }>('/days/:date', body([], {
+      weight_lb: { type: 'number', nullable: true, exclusiveMinimum: 0, maximum: 2000 },
+      calories_in: { type: 'integer', nullable: true, minimum: 0, maximum: 100_000 },
+      calories_out: { type: 'integer', nullable: true, minimum: 0, maximum: 100_000 },
+    }), async (req, reply) => {
+      const { date } = req.params
+      if (!isDate(date)) return reply.code(400).send({ message: 'Use a real date, like 2026-01-31' })
+      const current = db.prepare(`${DAY} AND date = ?`).get(req.user.id, date) as DayFields | undefined
+      const { weight_lb = null, calories_in = null, calories_out = null } = { ...current, ...req.body }
+      if (weight_lb === null && calories_in === null && calories_out === null) {
+        return reply.code(400).send({ message: 'Enter at least one value' })
+      }
+      db.prepare(`
+        INSERT INTO days (user_id, date, weight_lb, calories_in, calories_out) VALUES (?, ?, ?, ?, ?)
+        ON CONFLICT (user_id, date) DO UPDATE SET
+          weight_lb = excluded.weight_lb, calories_in = excluded.calories_in, calories_out = excluded.calories_out
+      `).run(req.user.id, date, weight_lb, calories_in, calories_out)
+      return db.prepare(`${DAY} AND date = ?`).get(req.user.id, date)
+    })
+
+    api.delete<{ Params: { date: string } }>('/days/:date', async (req, reply) => {
+      const { changes } = db.prepare('DELETE FROM days WHERE user_id = ? AND date = ?').run(req.user.id, req.params.date)
+      return changes ? reply.code(204).send() : reply.code(404).send({ message: 'Nothing logged that day' })
+    })
+
     // Raw rows for the /tables page. Only the user's own, and never users or sessions.
     api.get('/tables', async (req) => {
       const owned = {
+        days: 'user_id = ?',
         exercises: 'user_id = ?',
         media: 'exercise_id IN (SELECT id FROM exercises WHERE user_id = ?)',
         sets: 'exercise_id IN (SELECT id FROM exercises WHERE user_id = ?)',

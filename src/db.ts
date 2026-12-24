@@ -52,6 +52,18 @@ const migrations = [
   ) STRICT;
   CREATE INDEX media_exercise ON media(exercise_id);
   `,
+  `
+  CREATE TABLE days (
+    id INTEGER PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    date TEXT NOT NULL,
+    weight_lb REAL,
+    calories_in INTEGER,
+    calories_out INTEGER,
+    UNIQUE (user_id, date),
+    CHECK (coalesce(weight_lb, calories_in, calories_out) IS NOT NULL)
+  ) STRICT;
+  `,
 ]
 
 export function openDb(path: string): DB {

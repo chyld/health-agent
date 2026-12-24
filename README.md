@@ -1,6 +1,6 @@
 # Exercise tracker
 
-A small web app for logging sets. One container: Node, Fastify and SQLite.
+A small web app for logging sets, body weight and calories. One container: Node, Fastify and SQLite.
 
     docker compose up -d --build
     docker compose exec app user add yourname
