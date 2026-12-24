@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Exercise tracker</title>
+  <link rel="icon" href="icon.svg">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <main id="login-view" hidden>
+    <h1>Exercise tracker</h1>
+    <p id="no-users" hidden>No users yet. Create one from the project folder:
+      <code>docker compose exec app user add yourname</code></p>
+    <form id="login-form">
+      <label>Username <input name="username" autocomplete="username" autocapitalize="none" required></label>
+      <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
+      <button class="primary">Log in</button>
+      <p class="error" role="alert"></p>
+    </form>
+  </main>
+
+  <main id="app-view" hidden>
+    <header>
+      <h1>Exercise tracker</h1>
+      <span id="username"></span>
+      <button id="logout">Log out</button>
+    </header>
+
+    <form id="set-form">
+      <label>Exercise <select name="exercise_id" required></select></label>
+      <div class="fields" id="set-fields"></div>
+      <button class="primary">Log set</button>
+      <p class="error" role="alert"></p>
+    </form>
+
+    <details id="exercises">
+      <summary>Exercises</summary>
+      <form id="exercise-form">
+        <label>New exercise <input name="name" maxlength="100" placeholder="Bench Press" autocomplete="off" required></label>
+        <label>Type <select name="kind"></select></label>
+        <button>Add exercise</button>
+        <p class="error" role="alert"></p>
+      </form>
+      <ul id="exercise-list"></ul>
+      <p class="error" id="exercise-error" role="alert"></p>
+    </details>
+
+    <section aria-label="History">
+      <p class="error" id="history-error" role="alert"></p>
+      <div id="history"></div>
+      <button id="older" hidden>Show older</button>
+    </section>
+  </main>
+</body>
+</html>
