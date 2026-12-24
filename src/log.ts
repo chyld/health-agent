@@ -1,0 +1,118 @@
+// Logging rules shared by the web API and the MCP server.
+import { transaction, type DB } from './db.ts'
+
+export type Kind = 'weight_reps' | 'reps' | 'duration' | 'distance_duration'
+export type SetFields = { reps?: number; weight_lb?: number; duration_seconds?: number; distance_miles?: number }
+export type DayFields = { weight_lb?: number; calories_in?: number; calories_out?: number }
+export type LoggedSet = {
+  id: number; exercise_id: number; exercise: string; exercise_public_id: string; kind: Kind; performed_at: string
+  reps: number | null; weight_lb: number | null; duration_seconds: number | null; distance_miles: number | null
+  logged_by: string | null
+}
+export type Day = { date: string; weight_lb: number | null; calories_in: number | null; calories_out: number | null }
+
+export const fieldsFor: Record<Kind, { required: (keyof SetFields)[]; optional: (keyof SetFields)[] }> = {
+  weight_reps: { required: ['weight_lb', 'reps'], optional: [] },
+  reps: { required: ['reps'], optional: ['weight_lb'] },
+  duration: { required: ['duration_seconds'], optional: [] },
+  distance_duration: { required: ['distance_miles', 'duration_seconds'], optional: [] },
+}
+
+export const setSchema = {
+  reps: { type: 'integer', minimum: 1, maximum: 10_000 },
+  weight_lb: { type: 'number', minimum: 0, maximum: 10_000 },
+  duration_seconds: { type: 'integer', minimum: 1, maximum: 604_800 },
+  distance_miles: { type: 'number', exclusiveMinimum: 0, maximum: 10_000 },
+}
+export const daySchema = {
+  weight_lb: { type: 'number', exclusiveMinimum: 0, maximum: 2000 },
+  calories_in: { type: 'integer', minimum: 0, maximum: 100_000 },
+  calories_out: { type: 'integer', minimum: 0, maximum: 100_000 },
+}
+
+/** Something the user can act on. Fastify turns statusCode and message into the response. */
+export class LogError extends Error {
+  statusCode: number
+  constructor(statusCode: number, message: string) {
+    super(message)
+    this.statusCode = statusCode
+  }
+}
+
+const SET = `
+  SELECT sets.id, exercise_id, exercises.name AS exercise, public_id AS exercise_public_id, kind, performed_at,
+    reps, weight_lb, duration_seconds, distance_miles, logged_by
+  FROM sets JOIN exercises ON exercises.id = exercise_id WHERE user_id = ?`
+const DAY = 'SELECT date, weight_lb, calories_in, calories_out FROM days WHERE user_id = ?'
+
+type SetQuery = { exerciseId?: number | null; before?: number; limit: number }
+
+/** Newest first. */
+export function listSets(db: DB, userId: number, { exerciseId = null, before = Number.MAX_SAFE_INTEGER, limit }: SetQuery) {
+  return db.prepare(`${SET} AND sets.id < ? AND exercise_id = coalesce(?, exercise_id) ORDER BY sets.id DESC LIMIT ?`)
+    .all(userId, before, exerciseId, limit) as LoggedSet[]
+}
+
+/** Logs sets of one exercise, all or none. loggedBy is the agent's name, or null for the user. */
+export function logSets(db: DB, userId: number, exerciseId: number, sets: SetFields[], loggedBy: string | null = null) {
+  const exercise = db.prepare('SELECT kind, hidden_at FROM exercises WHERE id = ? AND user_id = ?').get(exerciseId, userId) as
+    { kind: Kind; hidden_at: string | null } | undefined
+  if (!exercise) throw new LogError(404, 'Exercise not found')
+  if (exercise.hidden_at) throw new LogError(409, 'That exercise is hidden')
+
+  const { required, optional } = fieldsFor[exercise.kind]
+  for (const set of sets) {
+    const missing = required.filter((f) => set[f] === undefined)
+    const extra = (Object.keys(set) as (keyof SetFields)[]).filter((f) => ![...required, ...optional].includes(f))
+    if (missing.length) throw new LogError(400, `Missing ${missing.join(', ')}`)
+    if (extra.length) throw new LogError(400, `${extra.join(', ')} doesn't apply to this exercise`)
+  }
+
+  const insert = db.prepare(`
+    INSERT INTO sets (exercise_id, performed_at, reps, weight_lb, duration_seconds, distance_miles, logged_by)
+    VALUES (?, ?, ?, ?, ?, ?, ?)
+  `)
+  const now = new Date().toISOString()
+  return transaction(db, () => sets.map((set) => {
+    // For bodyweight exercises, no added weight is recorded as 0.
+    const weight = set.weight_lb ?? (exercise.kind === 'reps' ? 0 : null)
+    const { lastInsertRowid } = insert.run(exerciseId, now, set.reps ?? null, weight,
+      set.duration_seconds ?? null, set.distance_miles ?? null, loggedBy)
+    return db.prepare(`${SET} AND sets.id = ?`).get(userId, lastInsertRowid) as LoggedSet
+  }))
+}
+
+export const listDays = (db: DB, userId: number, limit = -1) =>
+  db.prepare(`${DAY} ORDER BY date DESC LIMIT ?`).all(userId, limit) as Day[]
+
+const dayLabels: Record<keyof DayFields, string> = { weight_lb: 'Weight', calories_in: 'Calories in', calories_out: 'Calories out' }
+
+const isDate = (s: string) => {
+  const date = new Date(`${s}T00:00:00Z`)
+  return /^\d{4}-\d\d-\d\d$/.test(s) && !isNaN(date.getTime()) && date.toISOString().startsWith(s)
+}
+
+/**
+ * Creates a day or fills in its blanks, so weight can be logged in the morning and calories
+ * at night. A saved value can't be changed.
+ */
+export function logDay(db: DB, userId: number, date: string, values: DayFields): Day {
+  if (!isDate(date)) throw new LogError(400, 'Use a real date, like 2026-01-31')
+  // The furthest-ahead timezone is UTC+14.
+  if (date > new Date(Date.now() + 14 * 3_600_000).toISOString().slice(0, 10)) throw new LogError(400, 'That date is in the future')
+  const fields = Object.keys(values) as (keyof DayFields)[]
+  if (!fields.length) throw new LogError(400, 'Enter at least one value')
+  const find = db.prepare(`${DAY} AND date = ?`)
+  const current = find.get(userId, date) as Day | undefined
+  const saved = fields.filter((f) => (current?.[f] ?? null) !== null)
+  if (saved.length) {
+    throw new LogError(409, `${saved.map((f) => `${dayLabels[f]} is already ${current![f]}`).join(', ')} for this day and can't be changed`)
+  }
+  const { weight_lb = null, calories_in = null, calories_out = null } = { ...current, ...values }
+  db.prepare(`
+    INSERT INTO days (user_id, date, weight_lb, calories_in, calories_out) VALUES (?, ?, ?, ?, ?)
+    ON CONFLICT (user_id, date) DO UPDATE SET
+      weight_lb = excluded.weight_lb, calories_in = excluded.calories_in, calories_out = excluded.calories_out
+  `).run(userId, date, weight_lb, calories_in, calories_out)
+  return find.get(userId, date) as Day
+}

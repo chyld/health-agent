@@ -4,6 +4,7 @@ import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, test } from 'node:test'
+import { findAgent } from '../src/agents.ts'
 import { login, sessionUser } from '../src/auth.ts'
 import { openDb } from '../src/db.ts'
 import { mediaDirFor } from '../src/media.ts'
@@ -47,6 +48,16 @@ test('manages users', async () => {
   db.exec("INSERT INTO media (exercise_id, type, file, size_bytes, created_at) SELECT id, 'image/png', 'a.png', 1, '' FROM exercises")
   const file = join(mediaDirFor(DB_PATH), 'a.png')
   writeFileSync(file, 'x')
+
+  assert.match(user(['agent-list']).out, /No agents yet/)
+  const added = user(['agent-add', 'anna', 'grok']).out.match(/ext_[\w-]{43}/)![0]
+  assert.equal(findAgent(db, `Bearer ${added}`)?.username, 'anna')
+  assert.match(user(['agent-add', 'anna', 'Grok']).out, /already taken/)
+  assert.match(user(['agent-list']).out, /anna +grok +\d{4}-\d\d-\d\d +\d{4}/)
+  assert.equal(user(['agent-remove', 'anna', 'grok']).code, 0)
+  assert.equal(findAgent(db, `Bearer ${added}`), null)
+  assert.match(user(['agent-remove', 'anna', 'grok']).out, /no agent named/)
+
   assert.match(user(['delete', 'anna'], 'nope\n').out, /Not deleted/)
   assert.equal(user(['delete', 'anna'], 'anna\n').code, 0)
   assert.equal(db.prepare('SELECT 1 FROM exercises').get(), undefined)

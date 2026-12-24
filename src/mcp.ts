@@ -1,0 +1,143 @@
+// The MCP server, at /mcp. It gives AI agents tools for logging, and explains how to use them.
+import { toNodeHandler } from '@modelcontextprotocol/node'
+import { createMcpHandler, fromJsonSchema, McpServer } from '@modelcontextprotocol/server'
+import type { FastifyInstance } from 'fastify'
+import { findAgent, type Agent } from './agents.ts'
+import type { DB } from './db.ts'
+import { daySchema, fieldsFor, listDays, listSets, LogError, logDay, logSets, setSchema, type DayFields, type Kind, type LoggedSet, type SetFields } from './log.ts'
+
+const REPEAT_WINDOW_MS = 5 * 60_000
+
+const instructions = (username: string) => `
+This is ${username}'s personal exercise log. Use it when they tell you about a workout, their body weight or
+their calories, or ask about past ones.
+
+Saved entries are permanent. Nobody can edit or delete them, so:
+- Never guess. If a number, a unit, the exercise or the day is missing or unclear, ask before saving.
+- If what they said is complete and clear, save it without asking again.
+- Afterwards, tell them exactly what was saved, using the tool's result.
+
+To log a workout: call list_exercises, match what they said to one of those exercises, then call log_sets
+with its exact name. "Three sets of 8 at 135" is three separate sets. You can't create exercises. If nothing
+matches, say so and ask them to add it in the app.
+
+Sets are recorded at the time you save them. If they describe a workout from another day, tell them it would
+be logged as now, and only save it if they still want that.
+
+Units are pounds, miles and seconds. Convert from others, such as kilograms, and mention that you did.
+`.trim()
+
+const object = (properties: object, required: string[] = []) =>
+  ({ type: 'object', additionalProperties: false, properties, required })
+const exerciseName = { type: 'string', description: 'Exact name from list_exercises' }
+const limit = (fallback: number) => ({ type: 'integer', minimum: 1, maximum: 200, description: `How many to return. Default ${fallback}.` })
+
+const describeSet = (s: LoggedSet) => ({
+  exercise: s.exercise, performed_at: s.performed_at,
+  ...Object.fromEntries((Object.keys(setSchema) as (keyof SetFields)[]).filter((f) => s[f] !== null).map((f) => [f, s[f]])),
+})
+
+function buildServer(db: DB, agent: Agent, log: FastifyInstance['log']): McpServer {
+  const server = new McpServer({ name: 'exercise-tracker', version: '1.0.0' }, { instructions: instructions(agent.username) })
+  const userId = agent.user_id
+
+  function tool<Args>(name: string, description: string, inputSchema: object, readOnly: boolean, run: (args: Args) => unknown) {
+    server.registerTool(name, {
+      description,
+      inputSchema: fromJsonSchema<Args>(inputSchema as Parameters<typeof fromJsonSchema>[0]),
+      annotations: { readOnlyHint: readOnly, destructiveHint: false, idempotentHint: readOnly, openWorldHint: false },
+    }, async (args: Args) => {
+      try {
+        return { content: [{ type: 'text' as const, text: JSON.stringify(run(args)) }] }
+      } catch (err) {
+        if (!(err instanceof LogError)) log.error(err)
+        const text = err instanceof LogError ? err.message : 'Something went wrong. Check what was saved before trying again.'
+        return { isError: true, content: [{ type: 'text' as const, text }] }
+      }
+    })
+  }
+
+  const exercises = () => db.prepare(`
+    SELECT id, name, description, kind,
+      (SELECT json_group_array(tags.name ORDER BY tags.name) FROM exercise_tags JOIN tags ON tags.id = tag_id
+        WHERE exercise_id = exercises.id) AS tags
+    FROM exercises WHERE user_id = ? AND hidden_at IS NULL ORDER BY name
+  `).all(userId) as { id: number; name: string; description: string; kind: Kind; tags: string }[]
+
+  function findExercise(name: string) {
+    const all = exercises()
+    const found = all.find((e) => e.name.toLowerCase() === name.trim().toLowerCase())
+    if (!found) throw new LogError(404, `No exercise named "${name}". Available: ${all.map((e) => e.name).join(', ') || 'none yet'}`)
+    return found
+  }
+
+  /** Whether this agent just logged these same sets, as when a call is retried after a timeout. */
+  function isRepeat(exerciseId: number, sets: SetFields[]) {
+    const last = listSets(db, userId, { exerciseId, limit: sets.length }).reverse()
+    const since = new Date(Date.now() - REPEAT_WINDOW_MS).toISOString()
+    return last.length === sets.length && last.every((s, i) => s.logged_by === agent.name && s.performed_at >= since &&
+      (Object.keys(setSchema) as (keyof SetFields)[]).every((f) => (s[f] || 0) === (sets[i][f] ?? 0)))
+  }
+
+  tool('list_exercises', 'Lists the exercises that can be logged, with the fields each one needs. Call this before log_sets.',
+    object({}), true, () => exercises().map(({ name, description, kind, tags }) => ({
+      name, description, tags: JSON.parse(tags), required_fields: fieldsFor[kind].required, optional_fields: fieldsFor[kind].optional,
+    })))
+
+  tool<{ exercise: string; sets: SetFields[]; repeat?: boolean }>('log_sets',
+    'Permanently saves one or more sets of one exercise, recorded as done now. Saves all of them or none.',
+    object({
+      exercise: exerciseName,
+      sets: {
+        type: 'array', minItems: 1, maxItems: 50, description: 'One item per set, in order',
+        items: object({
+          ...setSchema,
+          weight_lb: { ...setSchema.weight_lb, description: 'Pounds. For bodyweight exercises, only the added weight.' },
+        }),
+      },
+      repeat: { type: 'boolean', description: 'Only set to true to log the same sets again after being told they were just saved' },
+    }, ['exercise', 'sets']), false, ({ exercise, sets, repeat }) => {
+      const { id } = findExercise(exercise)
+      if (!repeat && isRepeat(id, sets)) {
+        throw new LogError(409, 'You saved these same sets in the last 5 minutes, so nothing was saved now. ' +
+          'If the user really did them again, call this again with repeat: true.')
+      }
+      return { saved: logSets(db, userId, id, sets, agent.name).map(describeSet) }
+    })
+
+  tool<{ date: string } & DayFields>('log_day',
+    "Permanently saves body weight, calories eaten or calories burned for a day. Send only the values you were given: the rest can be added later, but saved ones can't be changed.",
+    object({
+      date: { type: 'string', description: "YYYY-MM-DD in the user's own timezone. Ask if you don't know today's date there." },
+      weight_lb: { ...daySchema.weight_lb, description: 'Body weight in pounds' },
+      calories_in: { ...daySchema.calories_in, description: 'Calories eaten' },
+      calories_out: { ...daySchema.calories_out, description: 'Calories burned' },
+    }, ['date']), false, ({ date, ...values }) => ({ saved: logDay(db, userId, date, values) }))
+
+  tool<{ exercise?: string; limit?: number }>('recent_sets', 'Lists logged sets, newest first. Times are in UTC.',
+    object({ exercise: { ...exerciseName, description: 'Only this exercise. Exact name from list_exercises.' }, limit: limit(30) }), true,
+    ({ exercise, limit = 30 }) =>
+      listSets(db, userId, { exerciseId: exercise === undefined ? null : findExercise(exercise).id, limit }).map(describeSet))
+
+  tool<{ limit?: number }>('recent_days', 'Lists daily body weight and calories, newest first.',
+    object({ limit: limit(14) }), true, ({ limit = 14 }) => listDays(db, userId, limit))
+
+  return server
+}
+
+export function registerMcp(app: FastifyInstance, db: DB): void {
+  // A new server per request, so nothing is shared between agents. The token was checked before this runs.
+  const handler = createMcpHandler(({ authInfo }) => buildServer(db, authInfo!.extra!.agent as Agent, app.log),
+    { onerror: (err) => app.log.warn(err) })
+  const handle = toNodeHandler(handler, { onerror: (err) => app.log.error(err) })
+  app.addHook('onClose', () => handler.close())
+
+  app.all('/mcp', async (req, reply) => {
+    const agent = findAgent(db, req.headers.authorization)
+    if (!agent) {
+      return reply.code(401).header('WWW-Authenticate', 'Bearer').send({ message: 'Send a valid agent token as "Authorization: Bearer <token>"' })
+    }
+    reply.hijack()
+    await handle(Object.assign(req.raw, { auth: { token: '', clientId: agent.name, scopes: [], extra: { agent } } }), reply.raw, req.body)
+  })
+}

@@ -21,6 +21,22 @@ There is no sign-up page. Manage users from the command line:
 
 New users start with a few exercise tags, which they can change on the Tags page.
 
+## Agents
+
+AI agents can log and read exercises through the MCP server at `/mcp`. Give each agent its own token:
+
+    docker compose exec app user agent-add <username> <agent name>
+    docker compose exec app user agent-list
+    docker compose exec app user agent-remove <username> <agent name>
+
+In the agent, add a custom MCP server (or "connector") with:
+
+- URL: `https://<your domain>/mcp`
+- Header: `Authorization: Bearer <token>`
+
+The server tells the agent how to use it, so it needs no other setup. Anyone with the token can read and add
+entries, so only use it over HTTPS. Changing a password doesn't affect agents.
+
 ## Data
 
 The SQLite database and the uploaded photos and videos (in `media/`) are in the

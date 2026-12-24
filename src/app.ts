@@ -6,6 +6,8 @@ import { join } from 'node:path'
 import type { Readable } from 'node:stream'
 import { login, logout, SESSION_DAYS, sessionUser, type User } from './auth.ts'
 import { isUniqueViolation, transaction, type DB } from './db.ts'
+import { daySchema, fieldsFor, listDays, listSets, logDay, logSets, setSchema, type DayFields, type Kind, type SetFields } from './log.ts'
+import { registerMcp } from './mcp.ts'
 import { MAX_MEDIA_BYTES, mediaTypes, removeMedia, saveMedia, TooLargeError } from './media.ts'
 import { newPublicId, publicIdFrom } from './public-id.ts'
 import { nextColor, tagColors, type TagColor } from './tags.ts'
@@ -14,24 +16,14 @@ declare module 'fastify' {
   interface FastifyRequest { user: User }
 }
 
-type Kind = 'weight_reps' | 'reps' | 'duration' | 'distance_duration'
 type Media = { id: number; type: string }
 type Exercise = {
   id: number; public_id: string; name: string; description: string; kind: Kind
   hidden_at: string | null; set_count: number; media: Media[]; tag_ids: number[]
 }
-type DayFields = { weight_lb?: number | null; calories_in?: number | null; calories_out?: number | null }
-type SetFields = { reps?: number; weight_lb?: number; duration_seconds?: number; distance_miles?: number }
 
 const COOKIE = 'exercise_session'
 const PAGE_SIZE = 200
-
-const fieldsFor: Record<Kind, { required: (keyof SetFields)[]; optional: (keyof SetFields)[] }> = {
-  weight_reps: { required: ['weight_lb', 'reps'], optional: [] },
-  reps: { required: ['reps'], optional: ['weight_lb'] },
-  duration: { required: ['duration_seconds'], optional: [] },
-  distance_duration: { required: ['distance_miles', 'duration_seconds'], optional: [] },
-}
 
 const name = { type: 'string', minLength: 1, maxLength: 100, pattern: '\\S' }
 const description = { type: 'string', maxLength: 5000 }
@@ -39,10 +31,6 @@ const tag_ids = { type: 'array', items: { type: 'integer' }, uniqueItems: true, 
 const kind = { enum: Object.keys(fieldsFor) }
 const body = (required: string[], properties: object) =>
   ({ schema: { body: { type: 'object', additionalProperties: false, required, properties } } })
-const isDate = (s: string) => {
-  const date = new Date(`${s}T00:00:00Z`)
-  return /^\d{4}-\d\d-\d\d$/.test(s) && !isNaN(date.getTime()) && date.toISOString().startsWith(s)
-}
 const tidy = (s: string) => s.trim().replace(/\s+/g, ' ')
 
 const EXERCISE = `
@@ -52,10 +40,6 @@ const EXERCISE = `
       FROM media WHERE exercise_id = exercises.id) AS media,
     (SELECT json_group_array(tag_id ORDER BY tag_id) FROM exercise_tags WHERE exercise_id = exercises.id) AS tag_ids
   FROM exercises WHERE user_id = ?`
-const SET = `
-  SELECT sets.id, exercise_id, exercises.name AS exercise, public_id AS exercise_public_id, kind, performed_at,
-    reps, weight_lb, duration_seconds, distance_miles
-  FROM sets JOIN exercises ON exercises.id = exercise_id WHERE user_id = ?`
 
 const toExercise = (row: object) => {
   const { media, tag_ids, ...rest } = row as Omit<Exercise, 'media' | 'tag_ids'> & { media: string; tag_ids: string }
@@ -125,6 +109,8 @@ export async function buildApp(db: DB, options: { mediaDir: string; logger?: boo
     logout(db, req.cookies[COOKIE])
     return reply.clearCookie(COOKIE, { path: '/' }).code(204).send()
   })
+
+  registerMcp(app, db)
 
   // Everything registered in here requires a session.
   await app.register(async (api) => {
@@ -286,72 +272,25 @@ export async function buildApp(db: DB, options: { mediaDir: string; logger?: boo
         .sendFile(media.file, mediaDir, { cacheControl: false })
     })
 
-    const DAY = 'SELECT date, weight_lb, calories_in, calories_out FROM days WHERE user_id = ?'
+    api.get('/days', async (req) => listDays(db, req.user.id))
 
-    api.get('/days', async (req) => db.prepare(`${DAY} ORDER BY date DESC`).all(req.user.id))
-
-    // Creates a day or fills in its blanks, so weight can be logged in the morning and calories
-    // at night. A saved value can't be changed.
-    api.patch<{ Params: { date: string }; Body: DayFields }>('/days/:date', body([], {
-      weight_lb: { type: 'number', exclusiveMinimum: 0, maximum: 2000 },
-      calories_in: { type: 'integer', minimum: 0, maximum: 100_000 },
-      calories_out: { type: 'integer', minimum: 0, maximum: 100_000 },
-    }), async (req, reply) => {
-      const { date } = req.params
-      if (!isDate(date)) return reply.code(400).send({ message: 'Use a real date, like 2026-01-31' })
-      const current = db.prepare(`${DAY} AND date = ?`).get(req.user.id, date) as DayFields | undefined
-      const fields = Object.keys(req.body) as (keyof DayFields)[]
-      if (!fields.length) return reply.code(400).send({ message: 'Enter at least one value' })
-      if (fields.some((f) => (current?.[f] ?? null) !== null)) {
-        return reply.code(409).send({ message: "That's already saved for this day and can't be changed. Reload to see it." })
-      }
-      const { weight_lb = null, calories_in = null, calories_out = null } = { ...current, ...req.body }
-      db.prepare(`
-        INSERT INTO days (user_id, date, weight_lb, calories_in, calories_out) VALUES (?, ?, ?, ?, ?)
-        ON CONFLICT (user_id, date) DO UPDATE SET
-          weight_lb = excluded.weight_lb, calories_in = excluded.calories_in, calories_out = excluded.calories_out
-      `).run(req.user.id, date, weight_lb, calories_in, calories_out)
-      return db.prepare(`${DAY} AND date = ?`).get(req.user.id, date)
-    })
+    api.patch<{ Params: { date: string }; Body: DayFields }>('/days/:date', body([], daySchema),
+      async (req) => logDay(db, req.user.id, req.params.date, req.body))
 
     // Newest first. Pass ?before=<id of the last set you have> for the next page,
     // and ?exercise_id= for just one exercise.
     api.get<{ Querystring: { before?: string; exercise_id?: string } }>('/sets', async (req) => {
-      const before = Number(req.query.before) || Number.MAX_SAFE_INTEGER
+      const before = Number(req.query.before) || undefined
       const exerciseId = req.query.exercise_id === undefined ? null : Number(req.query.exercise_id)
-      const rows = db.prepare(`
-        ${SET} AND sets.id < ? AND exercise_id = coalesce(?, exercise_id) ORDER BY sets.id DESC LIMIT ?
-      `).all(req.user.id, before, exerciseId, PAGE_SIZE + 1)
+      const rows = listSets(db, req.user.id, { before, exerciseId, limit: PAGE_SIZE + 1 })
       return { sets: rows.slice(0, PAGE_SIZE), more: rows.length > PAGE_SIZE }
     })
 
-    api.post<{ Body: SetFields & { exercise_id: number } }>('/sets', body(['exercise_id'], {
-      exercise_id: { type: 'integer' },
-      reps: { type: 'integer', minimum: 1, maximum: 10_000 },
-      weight_lb: { type: 'number', minimum: 0, maximum: 10_000 },
-      duration_seconds: { type: 'integer', minimum: 1, maximum: 604_800 },
-      distance_miles: { type: 'number', exclusiveMinimum: 0, maximum: 10_000 },
-    }), async (req, reply) => {
-      const { exercise_id, ...fields } = req.body
-      const exercise = findExercise(req.user.id, exercise_id)
-      if (!exercise) return reply.code(404).send({ message: 'Exercise not found' })
-      if (exercise.hidden_at) return reply.code(409).send({ message: 'That exercise is hidden' })
-
-      const { required, optional } = fieldsFor[exercise.kind]
-      const missing = required.filter((f) => fields[f] === undefined)
-      const extra = (Object.keys(fields) as (keyof SetFields)[]).filter((f) => ![...required, ...optional].includes(f))
-      if (missing.length) return reply.code(400).send({ message: `Missing ${missing.join(', ')}` })
-      if (extra.length) return reply.code(400).send({ message: `${extra.join(', ')} doesn't apply to this exercise` })
-
-      // For bodyweight exercises, no added weight is recorded as 0.
-      const weight = exercise.kind === 'reps' ? fields.weight_lb ?? 0 : fields.weight_lb ?? null
-      const { lastInsertRowid } = db.prepare(`
-        INSERT INTO sets (exercise_id, performed_at, reps, weight_lb, duration_seconds, distance_miles)
-        VALUES (?, ?, ?, ?, ?, ?)
-      `).run(exercise.id, new Date().toISOString(), fields.reps ?? null, weight,
-        fields.duration_seconds ?? null, fields.distance_miles ?? null)
-      return reply.code(201).send(db.prepare(`${SET} AND sets.id = ?`).get(req.user.id, lastInsertRowid))
-    })
+    api.post<{ Body: SetFields & { exercise_id: number } }>('/sets',
+      body(['exercise_id'], { exercise_id: { type: 'integer' }, ...setSchema }), async (req, reply) => {
+        const { exercise_id, ...fields } = req.body
+        return reply.code(201).send(logSets(db, req.user.id, exercise_id, [fields])[0])
+      })
   }, { prefix: '/api' })
 
   return app

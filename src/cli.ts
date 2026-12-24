@@ -1,5 +1,6 @@
 import { createInterface } from 'node:readline'
 import { Writable } from 'node:stream'
+import { addAgent } from './agents.ts'
 import { hashPassword, MIN_PASSWORD } from './auth.ts'
 import { isUniqueViolation, openDb, transaction } from './db.ts'
 import { mediaDirFor, removeMedia } from './media.ts'
@@ -10,7 +11,10 @@ const USAGE = `Usage:
   user list
   user passwd <username>
   user rename <username> <new username>
-  user delete <username>`
+  user delete <username>
+  user agent-add <username> <agent name>
+  user agent-list
+  user agent-remove <username> <agent name>`
 
 class CliError extends Error {}
 
@@ -47,11 +51,11 @@ async function askPassword(): Promise<string> {
   return hashPassword(password)
 }
 
-function checkUsername(username: string): string {
-  if (!/^[\w.-]{1,50}$/.test(username)) {
-    throw new CliError('Usernames can use letters, numbers, dots, dashes and underscores (50 at most)')
+function checkName(name: string, what: string): string {
+  if (!/^[\w.-]{1,50}$/.test(name)) {
+    throw new CliError(`${what} can use letters, numbers, dots, dashes and underscores (50 at most)`)
   }
-  return username
+  return name
 }
 
 const dbPath = process.env.DB_PATH ?? 'exercise.db'
@@ -82,7 +86,7 @@ const commands: Record<string, { args: number; run: (...args: string[]) => void 
   add: {
     args: 1,
     async run(username) {
-      checkUsername(username)
+      checkName(username, 'Usernames')
       if (db.prepare('SELECT 1 FROM users WHERE username = ?').get(username)) {
         throw new CliError(`"${username}" is already taken`)
       }
@@ -119,7 +123,7 @@ const commands: Record<string, { args: number; run: (...args: string[]) => void 
     args: 2,
     run(username, newName) {
       const user = findUser(username)
-      checkUsername(newName)
+      checkName(newName, 'Usernames')
       orTaken(newName, () => db.prepare('UPDATE users SET username = ? WHERE id = ?').run(newName, user.id))
       console.log(`Renamed ${user.username} to ${newName}`)
     },
@@ -136,6 +140,39 @@ const commands: Record<string, { args: number; run: (...args: string[]) => void 
       db.prepare('DELETE FROM users WHERE id = ?').run(user.id)
       for (const { file } of media) await removeMedia(mediaDirFor(dbPath), file)
       console.log(`Deleted ${user.username}`)
+    },
+  },
+  'agent-add': {
+    args: 2,
+    run(username, agent) {
+      const user = findUser(username)
+      checkName(agent, 'Agent names')
+      const token = orTaken(agent, () => addAgent(db, user.id, agent))
+      console.log(`${agent} can now read and log ${user.username}'s exercises. Its token, which won't be shown again:\n\n${token}\n`)
+    },
+  },
+  'agent-list': {
+    args: 0,
+    run() {
+      const agents = db.prepare(`
+        SELECT agents.name, username, agents.created_at, last_used_at FROM agents JOIN users ON users.id = user_id ORDER BY username, name
+      `).all() as { name: string; username: string; created_at: string; last_used_at: string | null }[]
+      if (!agents.length) return console.log('No agents yet. Add one with: user agent-add <username> <agent name>')
+      const width = Math.max(8, ...agents.map((a) => a.username.length))
+      const nameWidth = Math.max(5, ...agents.map((a) => a.name.length))
+      console.log(`${'USERNAME'.padEnd(width)}  ${'AGENT'.padEnd(nameWidth)}  CREATED     LAST USED`)
+      for (const a of agents) {
+        console.log(`${a.username.padEnd(width)}  ${a.name.padEnd(nameWidth)}  ${a.created_at.slice(0, 10)}  ${a.last_used_at?.slice(0, 10) ?? 'never'}`)
+      }
+    },
+  },
+  'agent-remove': {
+    args: 2,
+    run(username, agent) {
+      const user = findUser(username)
+      const { changes } = db.prepare('DELETE FROM agents WHERE user_id = ? AND name = ?').run(user.id, agent)
+      if (!changes) throw new CliError(`${user.username} has no agent named "${agent}"`)
+      console.log(`Removed ${agent}. Its token no longer works. The sets it logged are kept.`)
     },
   },
 }

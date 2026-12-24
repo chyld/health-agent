@@ -95,6 +95,19 @@ const migrations: (string | ((db: DB) => void))[] = [
     db.exec('CREATE UNIQUE INDEX exercises_public_id ON exercises(public_id)')
   },
   'ALTER TABLE exercises RENAME COLUMN archived_at TO hidden_at',
+  // sets.logged_by is the agent's name, kept after the agent is removed. NULL means the user.
+  `
+  CREATE TABLE agents (
+    id INTEGER PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    name TEXT NOT NULL COLLATE NOCASE,
+    token_hash TEXT NOT NULL UNIQUE,
+    created_at TEXT NOT NULL,
+    last_used_at TEXT,
+    UNIQUE (user_id, name)
+  ) STRICT;
+  ALTER TABLE sets ADD COLUMN logged_by TEXT;
+  `,
 ]
 
 export function openDb(path: string): DB {

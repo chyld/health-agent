@@ -61,8 +61,9 @@ export function createHistory({ exerciseId, onChange = () => {} } = {}) {
 
   function row(set, date) {
     const time = date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
-    const label = exerciseId ? [time]
-      : [el('a', { href: exercisePath(set.exercise, set.exercise_public_id) }, set.exercise), el('small', {}, time)]
+    const when = set.logged_by ? `${time} via ${set.logged_by}` : time
+    const label = exerciseId ? [when]
+      : [el('a', { href: exercisePath(set.exercise, set.exercise_public_id) }, set.exercise), el('small', {}, when)]
     return el('li', {}, el('span', { className: 'name' }, ...label),
       el('span', { className: 'value' }, describe(set)))
   }
