@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, test } from 'node:test'
 import { login, sessionUser } from '../src/auth.ts'
 import { openDb } from '../src/db.ts'
+import { mediaDirFor } from '../src/media.ts'
 
 const dir = mkdtempSync(join(tmpdir(), 'exercise-'))
 const DB_PATH = join(dir, 'test.db')
@@ -42,9 +43,13 @@ test('manages users', async () => {
   assert.ok(await login(db, 'anna', 'password2'))
 
   db.exec("INSERT INTO exercises (user_id, name, kind) SELECT id, 'Squat', 'reps' FROM users")
+  db.exec("INSERT INTO media (exercise_id, type, file, size_bytes, created_at) SELECT id, 'image/png', 'a.png', 1, '' FROM exercises")
+  const file = join(mediaDirFor(DB_PATH), 'a.png')
+  writeFileSync(file, 'x')
   assert.match(user(['delete', 'anna'], 'nope\n').out, /Not deleted/)
   assert.equal(user(['delete', 'anna'], 'anna\n').code, 0)
   assert.equal(db.prepare('SELECT 1 FROM exercises').get(), undefined)
+  assert.equal(existsSync(file), false)
 })
 
 test('bad usage exits with an error', () => {

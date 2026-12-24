@@ -1,12 +1,20 @@
 import assert from 'node:assert/strict'
-import { test } from 'node:test'
+import { mkdtempSync, readdirSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { after, test } from 'node:test'
 import { buildApp } from '../src/app.ts'
 import { hashPassword } from '../src/auth.ts'
 import { openDb } from '../src/db.ts'
 
+const dirs: string[] = []
+after(() => dirs.forEach((dir) => rmSync(dir, { recursive: true })))
+
 async function setup() {
+  const mediaDir = mkdtempSync(join(tmpdir(), 'exercise-'))
+  dirs.push(mediaDir)
   const db = openDb(':memory:')
-  const app = await buildApp(db)
+  const app = await buildApp(db, { mediaDir })
   const hash = await hashPassword('correct horse')
   for (const name of ['ann', 'bob']) {
     db.prepare('INSERT INTO users (username, password_hash, created_at) VALUES (?, ?, ?)').run(name, hash, '2026-01-01')
@@ -20,7 +28,7 @@ async function setup() {
       return { status: r.statusCode, body: r.body ? r.json() : null }
     }
   }
-  return { app, db, as }
+  return { app, db, as, mediaDir }
 }
 
 test('login rejects bad credentials and logout ends the session', async () => {
@@ -38,7 +46,7 @@ test('data routes need a session, and expired sessions do not count', async () =
   const { app, db, as } = await setup()
   for (const [method, url] of [['GET', '/api/exercises'], ['POST', '/api/exercises'], ['PATCH', '/api/exercises/1'],
     ['GET', '/api/sets'], ['POST', '/api/sets'], ['DELETE', '/api/sets/1'],
-    ['GET', '/api/tables']] as const) {
+    ['GET', '/api/tables'], ['POST', '/api/exercises/1/media'], ['GET', '/api/media/1'], ['DELETE', '/api/media/1']] as const) {
     assert.equal((await app.inject({ method, url })).statusCode, 401, `${method} ${url}`)
   }
   const ann = await as('ann')
@@ -150,9 +158,52 @@ test('tables shows raw rows for the logged-in user only', async () => {
   await ann('POST', '/sets', { exercise_id: id, weight_lb: 225, reps: 5 })
 
   const tables = (await ann('GET', '/tables')).body
-  assert.deepEqual(tables.map((t: any) => [t.name, t.total, t.rows.length]), [['exercises', 1, 1], ['sets', 1, 1]])
-  assert.equal(tables[1].rows[0].weight_lb, 225)
+  assert.deepEqual(tables.map((t: any) => [t.name, t.total, t.rows.length]), [['exercises', 1, 1], ['media', 0, 0], ['sets', 1, 1]])
+  assert.equal(tables[2].rows[0].weight_lb, 225)
   assert.deepEqual(tables[0].columns[0], { name: 'id', type: 'INTEGER' })
-  assert.deepEqual((await bob('GET', '/tables')).body.map((t: any) => t.total), [0, 0])
+  assert.deepEqual((await bob('GET', '/tables')).body.map((t: any) => t.total), [0, 0, 0])
   assert.match((await app.inject('/tables')).headers['content-type'] as string, /text\/html/)
+})
+
+test('exercises have a description', async () => {
+  const { as } = await setup()
+  const ann = await as('ann')
+  const made = (await ann('POST', '/exercises', { name: 'Squat', kind: 'reps', description: ' Feet apart.\nSit back. ' })).body
+  assert.equal(made.description, 'Feet apart.\nSit back.')
+  assert.equal((await ann('PATCH', `/exercises/${made.id}`, { name: 'Back Squat' })).body.description, made.description)
+  assert.equal((await ann('PATCH', `/exercises/${made.id}`, { description: '' })).body.description, '')
+})
+
+test('media: upload, stream, list, delete, and keep private', async () => {
+  const { app, as, mediaDir } = await setup()
+  const cookie = async (username: string) => {
+    const res = await app.inject({ method: 'POST', url: '/api/login', payload: { username, password: 'correct horse' } })
+    return { exercise_session: res.cookies[0].value }
+  }
+  const ann = await as('ann')
+  const [annCookie, bobCookie] = [await cookie('ann'), await cookie('bob')]
+  const { id } = (await ann('POST', '/exercises', { name: 'Squat', kind: 'reps' })).body
+  const upload = (cookies: Record<string, string>, type: string, payload: Buffer) =>
+    app.inject({ method: 'POST', url: `/api/exercises/${id}/media`, cookies, payload, headers: { 'content-type': type } })
+
+  const image = (await upload(annCookie, 'image/png', Buffer.from('png bytes'))).json()
+  const video = (await upload(annCookie, 'video/mp4', Buffer.from('0123456789'))).json()
+  assert.deepEqual((await ann('GET', '/exercises')).body[0].media,
+    [{ id: image.id, type: 'image/png' }, { id: video.id, type: 'video/mp4' }])
+
+  const url = `/api/media/${video.id}`
+  const full = await app.inject({ url, cookies: annCookie })
+  assert.deepEqual([full.statusCode, full.body, full.headers['content-type']], [200, '0123456789', 'video/mp4'])
+  const part = await app.inject({ url, cookies: annCookie, headers: { range: 'bytes=2-4' } })
+  assert.deepEqual([part.statusCode, part.body], [206, '234'])
+
+  assert.equal((await upload(annCookie, 'image/svg+xml', Buffer.from('<svg/>'))).statusCode, 415)
+  assert.equal((await upload(annCookie, 'image/png', Buffer.alloc(0))).statusCode, 400)
+  assert.equal((await upload(bobCookie, 'image/png', Buffer.from('x'))).statusCode, 404)
+  assert.equal((await app.inject({ url, cookies: bobCookie })).statusCode, 404)
+  assert.equal((await app.inject({ method: 'DELETE', url, cookies: bobCookie })).statusCode, 404)
+  assert.equal(readdirSync(mediaDir).length, 2)
+
+  assert.equal((await app.inject({ method: 'DELETE', url, cookies: annCookie })).statusCode, 204)
+  assert.equal(readdirSync(mediaDir).length, 1)
 })

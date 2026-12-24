@@ -21,8 +21,8 @@ There is no sign-up page. Manage users from the command line:
 
 ## Data
 
-Everything is in one SQLite database in the `exercise-tracker_data` volume. It survives
-restarts and rebuilds, but `docker compose down -v` deletes it.
+The SQLite database and the uploaded photos and videos (in `media/`) are in the
+`exercise-tracker_data` volume. They survive restarts and rebuilds, but `docker compose down -v` deletes them.
 
 ## Development
 

@@ -3,15 +3,21 @@ import rateLimit from '@fastify/rate-limit'
 import fastifyStatic from '@fastify/static'
 import Fastify, { type FastifyInstance } from 'fastify'
 import { join } from 'node:path'
+import type { Readable } from 'node:stream'
 import { login, logout, SESSION_DAYS, sessionUser, type User } from './auth.ts'
 import { isUniqueViolation, type DB } from './db.ts'
+import { MAX_MEDIA_BYTES, mediaTypes, removeMedia, saveMedia, TooLargeError } from './media.ts'
 
 declare module 'fastify' {
   interface FastifyRequest { user: User }
 }
 
 type Kind = 'weight_reps' | 'reps' | 'duration' | 'distance_duration'
-type Exercise = { id: number; name: string; kind: Kind; archived_at: string | null; set_count: number }
+type Media = { id: number; type: string }
+type Exercise = {
+  id: number; name: string; description: string; kind: Kind
+  archived_at: string | null; set_count: number; media: Media[]
+}
 type SetFields = { reps?: number; weight_lb?: number; duration_seconds?: number; distance_miles?: number }
 
 const COOKIE = 'exercise_session'
@@ -26,21 +32,30 @@ const fieldsFor: Record<Kind, { required: (keyof SetFields)[]; optional: (keyof 
 }
 
 const name = { type: 'string', minLength: 1, maxLength: 100, pattern: '\\S' }
+const description = { type: 'string', maxLength: 5000 }
 const kind = { enum: Object.keys(fieldsFor) }
 const body = (required: string[], properties: object) =>
   ({ schema: { body: { type: 'object', additionalProperties: false, required, properties } } })
 const tidy = (s: string) => s.trim().replace(/\s+/g, ' ')
 
 const EXERCISE = `
-  SELECT id, name, kind, archived_at,
-    (SELECT count(*) FROM sets WHERE exercise_id = exercises.id) AS set_count
+  SELECT id, name, description, kind, archived_at,
+    (SELECT count(*) FROM sets WHERE exercise_id = exercises.id) AS set_count,
+    (SELECT json_group_array(json_object('id', media.id, 'type', type) ORDER BY media.id)
+      FROM media WHERE exercise_id = exercises.id) AS media
   FROM exercises WHERE user_id = ?`
 const SET = `
   SELECT sets.id, exercise_id, exercises.name AS exercise, performed_at,
     reps, weight_lb, duration_seconds, distance_miles
   FROM sets JOIN exercises ON exercises.id = exercise_id WHERE user_id = ?`
 
-export async function buildApp(db: DB, options: { logger?: boolean } = {}): Promise<FastifyInstance> {
+const toExercise = (row: object) => {
+  const { media, ...rest } = row as Omit<Exercise, 'media'> & { media: string }
+  return { ...rest, media: JSON.parse(media) } as Exercise
+}
+
+export async function buildApp(db: DB, options: { mediaDir: string; logger?: boolean }): Promise<FastifyInstance> {
+  const { mediaDir } = options
   const app = Fastify({
     logger: options.logger ?? false,
     // Reject wrong types instead of guessing: "" or null must not become 0 reps.
@@ -96,17 +111,20 @@ export async function buildApp(db: DB, options: { logger?: boolean } = {}): Prom
       req.user = user
     })
 
-    const findExercise = (userId: number, id: number) =>
-      db.prepare(`${EXERCISE} AND id = ?`).get(userId, id) as Exercise | undefined
+    const findExercise = (userId: number, id: number) => {
+      const row = db.prepare(`${EXERCISE} AND id = ?`).get(userId, id)
+      return row && toExercise(row)
+    }
 
     api.get('/exercises', async (req) =>
-      db.prepare(`${EXERCISE} ORDER BY name`).all(req.user.id))
+      db.prepare(`${EXERCISE} ORDER BY name`).all(req.user.id).map(toExercise))
 
-    api.post<{ Body: { name: string; kind: Kind } }>('/exercises', body(['name', 'kind'], { name, kind }),
+    api.post<{ Body: { name: string; description?: string; kind: Kind } }>('/exercises',
+      body(['name', 'kind'], { name, description, kind }),
       async (req, reply) => {
         try {
-          const { lastInsertRowid } = db.prepare('INSERT INTO exercises (user_id, name, kind) VALUES (?, ?, ?)')
-            .run(req.user.id, tidy(req.body.name), req.body.kind)
+          const { lastInsertRowid } = db.prepare('INSERT INTO exercises (user_id, name, description, kind) VALUES (?, ?, ?, ?)')
+            .run(req.user.id, tidy(req.body.name), req.body.description?.trim() ?? '', req.body.kind)
           return reply.code(201).send(findExercise(req.user.id, Number(lastInsertRowid)))
         } catch (err) {
           if (isUniqueViolation(err)) {
@@ -116,13 +134,14 @@ export async function buildApp(db: DB, options: { logger?: boolean } = {}): Prom
         }
       })
 
-    api.patch<{ Params: { id: string }; Body: { name?: string; kind?: Kind; archived?: boolean } }>(
-      '/exercises/:id', body([], { name, kind, archived: { type: 'boolean' } }),
+    api.patch<{ Params: { id: string }; Body: { name?: string; description?: string; kind?: Kind; archived?: boolean } }>(
+      '/exercises/:id', body([], { name, description, kind, archived: { type: 'boolean' } }),
       async (req, reply) => {
         const exercise = findExercise(req.user.id, Number(req.params.id))
         if (!exercise) return reply.code(404).send({ message: 'Exercise not found' })
         const next = {
           name: req.body.name === undefined ? exercise.name : tidy(req.body.name),
+          description: req.body.description?.trim() ?? exercise.description,
           kind: req.body.kind ?? exercise.kind,
           archived_at: req.body.archived === undefined ? exercise.archived_at
             : req.body.archived ? exercise.archived_at ?? new Date().toISOString() : null,
@@ -131,8 +150,8 @@ export async function buildApp(db: DB, options: { logger?: boolean } = {}): Prom
           return reply.code(409).send({ message: "Can't change the type once sets are logged" })
         }
         try {
-          db.prepare('UPDATE exercises SET name = ?, kind = ?, archived_at = ? WHERE id = ?')
-            .run(next.name, next.kind, next.archived_at, exercise.id)
+          db.prepare('UPDATE exercises SET name = ?, description = ?, kind = ?, archived_at = ? WHERE id = ?')
+            .run(next.name, next.description, next.kind, next.archived_at, exercise.id)
         } catch (err) {
           if (isUniqueViolation(err)) {
             return reply.code(409).send({ message: 'You already have an exercise with that name (it may be archived)' })
@@ -142,10 +161,65 @@ export async function buildApp(db: DB, options: { logger?: boolean } = {}): Prom
         return findExercise(req.user.id, exercise.id)
       })
 
+    // An upload is the raw file as the request body, streamed straight to disk.
+    await api.register(async (uploads) => {
+      uploads.removeAllContentTypeParsers()
+      uploads.addContentTypeParser(Object.keys(mediaTypes), (_req, payload, done) => done(null, payload))
+      uploads.post<{ Params: { id: string }; Body: Readable | undefined }>('/exercises/:id/media',
+        { bodyLimit: MAX_MEDIA_BYTES }, async (req, reply) => {
+          const exercise = findExercise(req.user.id, Number(req.params.id))
+          if (!exercise) return reply.code(404).send({ message: 'Exercise not found' })
+          if (!req.body) return reply.code(400).send({ message: 'No file sent' })
+          const type = req.headers['content-type']!.split(';')[0].trim().toLowerCase()
+          let saved
+          try {
+            saved = await saveMedia(mediaDir, type, req.body)
+          } catch (err) {
+            if (err instanceof TooLargeError) return reply.code(413).send({ message: 'That file is too large' })
+            throw err
+          }
+          if (!saved.size) {
+            await removeMedia(mediaDir, saved.file)
+            return reply.code(400).send({ message: 'That file is empty' })
+          }
+          try {
+            const { lastInsertRowid } = db.prepare(`
+              INSERT INTO media (exercise_id, type, file, size_bytes, created_at) VALUES (?, ?, ?, ?, ?)
+            `).run(exercise.id, type, saved.file, saved.size, new Date().toISOString())
+            return reply.code(201).send({ id: Number(lastInsertRowid), type } satisfies Media)
+          } catch (err) {
+            await removeMedia(mediaDir, saved.file)
+            throw err
+          }
+        })
+    })
+
+    const findMedia = (userId: number, id: number) => db.prepare(`
+      SELECT media.id, file FROM media JOIN exercises ON exercises.id = exercise_id
+      WHERE user_id = ? AND media.id = ?
+    `).get(userId, id) as { id: number; file: string } | undefined
+
+    api.get<{ Params: { id: string } }>('/media/:id', async (req, reply) => {
+      const media = findMedia(req.user.id, Number(req.params.id))
+      if (!media) return reply.code(404).send({ message: 'File not found' })
+      // no-cache still allows a quick 304, but checks the login each time.
+      return reply.header('Cache-Control', 'private, no-cache')
+        .sendFile(media.file, mediaDir, { cacheControl: false })
+    })
+
+    api.delete<{ Params: { id: string } }>('/media/:id', async (req, reply) => {
+      const media = findMedia(req.user.id, Number(req.params.id))
+      if (!media) return reply.code(404).send({ message: 'File not found' })
+      db.prepare('DELETE FROM media WHERE id = ?').run(media.id)
+      await removeMedia(mediaDir, media.file)
+      return reply.code(204).send()
+    })
+
     // Raw rows for the /tables page. Only the user's own, and never users or sessions.
     api.get('/tables', async (req) => {
       const owned = {
         exercises: 'user_id = ?',
+        media: 'exercise_id IN (SELECT id FROM exercises WHERE user_id = ?)',
         sets: 'exercise_id IN (SELECT id FROM exercises WHERE user_id = ?)',
       }
       return Object.entries(owned).map(([table, where]) => ({

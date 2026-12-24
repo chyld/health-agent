@@ -1,8 +1,10 @@
 import { buildApp } from './app.ts'
 import { openDb } from './db.ts'
+import { mediaDirFor } from './media.ts'
 
-const db = openDb(process.env.DB_PATH ?? 'exercise.db')
-const app = await buildApp(db, { logger: true })
+const dbPath = process.env.DB_PATH ?? 'exercise.db'
+const db = openDb(dbPath)
+const app = await buildApp(db, { mediaDir: mediaDirFor(dbPath), logger: true })
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.once(signal, async () => {

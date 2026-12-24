@@ -25,13 +25,19 @@ function el(tag, props = {}, ...children) {
   return node
 }
 
+const mediaTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/avif',
+  'video/mp4', 'video/webm', 'video/quicktime']
+const MAX_MEDIA_MB = 200
+
+/** Sends body as JSON, or as is if it's a File. */
 async function api(method, path, body) {
+  const isFile = body instanceof File
   let res
   try {
     res = await fetch(`/api${path}`, {
       method,
-      headers: body ? { 'Content-Type': 'application/json' } : {},
-      body: body && JSON.stringify(body),
+      headers: body ? { 'Content-Type': isFile ? body.type : 'application/json' } : {},
+      body: isFile ? body : body && JSON.stringify(body),
     })
   } catch {
     throw new Error("Can't reach the server")
@@ -54,6 +60,25 @@ async function attempt(button, errorBox, action) {
   } finally {
     button.disabled = false
   }
+}
+
+/** A button that asks on the first press and acts on the second. */
+function confirmButton(label, ariaLabel, errorBox, action) {
+  const button = el('button', { type: 'button' })
+  const reset = () => {
+    button.classList.remove('confirm')
+    button.textContent = label
+    button.ariaLabel = ariaLabel
+  }
+  reset()
+  button.addEventListener('blur', reset)
+  button.addEventListener('click', () => {
+    if (button.classList.contains('confirm')) return attempt(button, errorBox, action)
+    button.classList.add('confirm')
+    button.textContent = 'Sure?'
+    button.ariaLabel = `Confirm: ${ariaLabel}`
+  })
+  return button
 }
 
 function onSubmit(form, action) {
@@ -104,7 +129,26 @@ function renderFields() {
     return el('label', {}, label, input)
   }))
 }
-exerciseSelect.addEventListener('change', renderFields)
+exerciseSelect.addEventListener('change', () => {
+  renderFields()
+  renderHowTo()
+})
+
+function renderHowTo() {
+  const exercise = exercises.find((e) => e.id === Number(exerciseSelect.value))
+  $('#how-to').hidden = !exercise?.description && !exercise?.media.length
+  $('#how-to-text').textContent = exercise?.description ?? ''
+  $('#how-to-media').replaceChildren(...(exercise?.media ?? []).map((m, i) => mediaElement(exercise, m, i)))
+}
+
+function mediaElement(exercise, media, index) {
+  const src = `/api/media/${media.id}`
+  const label = `${exercise.name}, ${media.type.startsWith('video/') ? 'video' : 'photo'} ${index + 1}`
+  if (media.type.startsWith('video/')) {
+    return el('video', { src, controls: true, preload: 'metadata', playsInline: true, ariaLabel: label })
+  }
+  return el('a', { href: src, target: '_blank' }, el('img', { src, alt: label, loading: 'lazy' }))
+}
 
 onSubmit(setForm, async (data) => {
   const exercise = exercises.find((e) => e.id === Number(data.get('exercise_id')))
@@ -120,7 +164,6 @@ onSubmit(setForm, async (data) => {
   sets.unshift(await api('POST', '/sets', body))
   exercise.set_count++
   renderHistory()
-  renderExerciseList()
 })
 
 // ---- Exercises
@@ -128,15 +171,51 @@ onSubmit(setForm, async (data) => {
 const exerciseForm = $('#exercise-form')
 exerciseForm.elements.kind.append(...Object.entries(kinds).map(([value, { label }]) => new Option(label, value)))
 
+exerciseForm.elements.files.accept = mediaTypes.join()
+
+function checkFiles(input) {
+  const files = [...input.files]
+  for (const file of files) {
+    if (!mediaTypes.includes(file.type)) throw new Error(`${file.name}: use JPEG, PNG, GIF, WebP, AVIF, MP4, WebM or MOV`)
+    if (file.size > MAX_MEDIA_MB * 1024 * 1024) throw new Error(`${file.name} is over ${MAX_MEDIA_MB} MB`)
+  }
+  return files
+}
+
+async function uploadFiles(exercise, files, button) {
+  const label = button.textContent
+  try {
+    for (const [i, file] of files.entries()) {
+      button.textContent = `Uploading ${i + 1} of ${files.length}…`
+      try {
+        exercise.media.push(await api('POST', `/exercises/${exercise.id}/media`, file))
+      } catch (err) {
+        throw new Error(`Exercise saved, but ${file.name} didn't upload: ${err.message}`)
+      }
+    }
+  } finally {
+    button.textContent = label
+    renderHowTo()
+  }
+}
+
 onSubmit(exerciseForm, async (data) => {
-  const added = await api('POST', '/exercises', { name: data.get('name'), kind: data.get('kind') })
+  const files = checkFiles(exerciseForm.elements.files)
+  const added = await api('POST', '/exercises', {
+    name: data.get('name'), description: data.get('description'), kind: data.get('kind'),
+  })
   exercises.push(added)
   exerciseForm.reset()
   renderExercises(added.id)
+  await uploadFiles(added, files, $('button', exerciseForm))
 })
 
 async function updateExercise(exercise, changes) {
   Object.assign(exercise, await api('PATCH', `/exercises/${exercise.id}`, changes))
+  refreshExercise(exercise)
+}
+
+function refreshExercise(exercise) {
   for (const set of sets) if (set.exercise_id === exercise.id) set.exercise = exercise.name
   renderExercises()
   renderHistory()
@@ -152,6 +231,7 @@ function renderExercises(selectId = Number(exerciseSelect.value)) {
   if (active.some((e) => e.id === selectId)) exerciseSelect.value = selectId
   // Leave typed values alone if the exercise hasn't changed.
   if (Number(exerciseSelect.value) !== previous || !$('#set-fields').children.length) renderFields()
+  renderHowTo()
   renderExerciseList()
 }
 
@@ -176,27 +256,56 @@ function exerciseRow(exercise) {
 }
 
 function editExercise(row, exercise) {
-  const name = el('input', { name: 'name', value: exercise.name, maxLength: 100, required: true, ariaLabel: 'Name' })
-  const form = el('form', {}, name)
+  const errorBox = el('p', { className: 'error', role: 'alert' })
+  const name = el('input', { name: 'name', value: exercise.name, maxLength: 100, required: true })
+  const form = el('form', {}, el('label', {}, 'Name', name))
   if (!exercise.set_count) {
-    const kind = el('select', { name: 'kind', ariaLabel: 'Type' },
+    const kind = el('select', { name: 'kind' },
       ...Object.entries(kinds).map(([value, { label }]) => new Option(label, value)))
     kind.value = exercise.kind
-    form.append(kind)
+    form.append(el('label', {}, 'Type', kind))
   }
-  const save = el('button', { textContent: 'Save' })
-  form.append(save)
+  const description = el('textarea', { name: 'description', value: exercise.description, maxLength: 5000, rows: 4 })
+  const files = el('input', { type: 'file', multiple: true, accept: mediaTypes.join() })
+  const save = el('button', { className: 'primary', textContent: 'Save' })
+  const cancel = el('button', { type: 'button', textContent: 'Cancel' })
+  cancel.addEventListener('click', renderExerciseList)
+  form.append(
+    el('label', {}, 'Description', description),
+    el('div', { className: 'media' }, ...exercise.media.map((m, i) => editableMedia(exercise, m, i, errorBox))),
+    el('label', {}, 'Add photos and videos', files),
+    el('div', { className: 'actions' }, save, cancel),
+    errorBox)
   form.addEventListener('submit', (event) => {
     event.preventDefault()
     const kindChanged = form.elements.kind && form.elements.kind.value !== exercise.kind
-    attempt(save, $('#exercise-error'), async () => {
-      await updateExercise(exercise, Object.fromEntries(new FormData(form)))
+    attempt(save, errorBox, async () => {
+      const chosen = checkFiles(files)
+      const changes = Object.fromEntries(new FormData(form))
+      Object.assign(exercise, await api('PATCH', `/exercises/${exercise.id}`, changes))
+      try {
+        await uploadFiles(exercise, chosen, save)
+      } catch (err) {
+        $('#exercise-error').textContent = err.message
+      }
+      refreshExercise(exercise)
       if (kindChanged) renderFields()
     })
   })
-  form.addEventListener('keydown', (event) => { if (event.key === 'Escape') renderExerciseList() })
   row.replaceChildren(form)
-  name.select()
+  name.focus()
+}
+
+function editableMedia(exercise, media, index, errorBox) {
+  const item = el('div', {}, mediaElement(exercise, media, index))
+  item.append(confirmButton('Remove', `Remove ${media.type.startsWith('video/') ? 'video' : 'photo'} ${index + 1}`,
+    errorBox, async () => {
+      await api('DELETE', `/media/${media.id}`)
+      exercise.media = exercise.media.filter((m) => m !== media)
+      item.remove()
+      renderHowTo()
+    }))
+  return item
 }
 
 // ---- History
@@ -236,28 +345,12 @@ function renderHistory() {
 }
 
 function setRow(set, date) {
-  const remove = el('button', { type: 'button', textContent: 'Delete', ariaLabel: `Delete ${set.exercise}, ${describe(set)}` })
-  // First press asks, second press deletes.
-  remove.addEventListener('click', () => {
-    if (!remove.classList.contains('confirm')) {
-      remove.classList.add('confirm')
-      remove.textContent = 'Sure?'
-      remove.ariaLabel = 'Confirm delete'
-      return
-    }
-    attempt(remove, $('#history-error'), async () => {
-      await api('DELETE', `/sets/${set.id}`)
-      sets = sets.filter((s) => s !== set)
-      const exercise = exercises.find((e) => e.id === set.exercise_id)
-      if (exercise) exercise.set_count--
-      renderHistory()
-      renderExerciseList()
-    })
-  })
-  remove.addEventListener('blur', () => {
-    remove.classList.remove('confirm')
-    remove.textContent = 'Delete'
-    remove.ariaLabel = `Delete ${set.exercise}, ${describe(set)}`
+  const remove = confirmButton('Delete', `Delete ${set.exercise}, ${describe(set)}`, $('#history-error'), async () => {
+    await api('DELETE', `/sets/${set.id}`)
+    sets = sets.filter((s) => s !== set)
+    const exercise = exercises.find((e) => e.id === set.exercise_id)
+    if (exercise) exercise.set_count--
+    renderHistory()
   })
   return el('li', {},
     el('span', { className: 'name' }, set.exercise,

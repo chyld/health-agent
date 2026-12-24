@@ -2,6 +2,7 @@ import { createInterface } from 'node:readline'
 import { Writable } from 'node:stream'
 import { hashPassword, MIN_PASSWORD } from './auth.ts'
 import { isUniqueViolation, openDb } from './db.ts'
+import { mediaDirFor, removeMedia } from './media.ts'
 
 const USAGE = `Usage:
   user add <username>
@@ -52,7 +53,8 @@ function checkUsername(username: string): string {
   return username
 }
 
-const db = openDb(process.env.DB_PATH ?? 'exercise.db')
+const dbPath = process.env.DB_PATH ?? 'exercise.db'
+const db = openDb(dbPath)
 
 type Row = { id: number; username: string; created_at: string; sets: number }
 const USERS = `
@@ -122,9 +124,13 @@ const commands: Record<string, { args: number; run: (...args: string[]) => void 
     args: 1,
     async run(username) {
       const user = findUser(username)
-      console.log(`This permanently deletes ${user.username}, their exercises and ${user.sets} logged sets.`)
+      console.log(`This permanently deletes ${user.username}, their exercises, photos, videos and ${user.sets} logged sets.`)
       if (await ask('Type the username to confirm: ') !== user.username) throw new CliError('Not deleted')
+      const media = db.prepare(`
+        SELECT file FROM media JOIN exercises ON exercises.id = exercise_id WHERE user_id = ?
+      `).all(user.id) as { file: string }[]
       db.prepare('DELETE FROM users WHERE id = ?').run(user.id)
+      for (const { file } of media) await removeMedia(mediaDirFor(dbPath), file)
       console.log(`Deleted ${user.username}`)
     },
   },

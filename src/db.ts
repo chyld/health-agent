@@ -39,6 +39,19 @@ const migrations = [
   ) STRICT;
   CREATE INDEX sets_exercise ON sets(exercise_id);
   `,
+  `
+  ALTER TABLE exercises ADD COLUMN description TEXT NOT NULL DEFAULT '';
+
+  CREATE TABLE media (
+    id INTEGER PRIMARY KEY,
+    exercise_id INTEGER NOT NULL REFERENCES exercises(id) ON DELETE CASCADE,
+    type TEXT NOT NULL,
+    file TEXT NOT NULL UNIQUE,
+    size_bytes INTEGER NOT NULL,
+    created_at TEXT NOT NULL
+  ) STRICT;
+  CREATE INDEX media_exercise ON media(exercise_id);
+  `,
 ]
 
 export function openDb(path: string): DB {

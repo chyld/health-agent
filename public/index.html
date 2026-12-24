@@ -30,6 +30,11 @@
 
     <form id="set-form">
       <label>Exercise <select name="exercise_id" required></select></label>
+      <details id="how-to" hidden>
+        <summary>How to perform</summary>
+        <p id="how-to-text"></p>
+        <div class="media" id="how-to-media"></div>
+      </details>
       <div class="fields" id="set-fields"></div>
       <button class="primary">Log set</button>
       <p class="error" role="alert"></p>
@@ -40,6 +45,8 @@
       <form id="exercise-form">
         <label>New exercise <input name="name" maxlength="100" placeholder="Bench Press" autocomplete="off" required></label>
         <label>Type <select name="kind"></select></label>
+        <label>Description <textarea name="description" maxlength="5000" rows="3"></textarea></label>
+        <label>Photos and videos <input name="files" type="file" multiple></label>
         <button>Add exercise</button>
         <p class="error" role="alert"></p>
       </form>
