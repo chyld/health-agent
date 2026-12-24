@@ -27,6 +27,13 @@
       <span id="username"></span>
       <button id="logout">Log out</button>
     </header>
+    <nav aria-label="Pages">
+      <a href="/" aria-current="page">Log</a>
+      <a href="/exercises">Exercises</a>
+      <a href="/tables">Tables</a>
+    </nav>
+
+    <p id="no-exercises" hidden>You have no exercises yet. <a href="/exercises">Add your first one</a> to start logging.</p>
 
     <form id="set-form">
       <label>Exercise <select name="exercise_id" required></select></label>
@@ -40,27 +47,11 @@
       <p class="error" role="alert"></p>
     </form>
 
-    <details id="exercises">
-      <summary>Exercises</summary>
-      <form id="exercise-form">
-        <label>New exercise <input name="name" maxlength="100" placeholder="Bench Press" autocomplete="off" required></label>
-        <label>Type <select name="kind"></select></label>
-        <label>Description <textarea name="description" maxlength="5000" rows="3"></textarea></label>
-        <label>Photos and videos <input name="files" type="file" multiple></label>
-        <button>Add exercise</button>
-        <p class="error" role="alert"></p>
-      </form>
-      <ul id="exercise-list"></ul>
-      <p class="error" id="exercise-error" role="alert"></p>
-    </details>
-
     <section aria-label="History">
       <p class="error" id="history-error" role="alert"></p>
       <div id="history"></div>
       <button id="older" hidden>Show older</button>
     </section>
-
-    <a href="/tables">View database tables</a>
   </main>
 </body>
 </html>

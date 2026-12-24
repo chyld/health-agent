@@ -1,8 +1,4 @@
-function el(tag, props = {}, ...children) {
-  const node = Object.assign(document.createElement(tag), props)
-  node.append(...children)
-  return node
-}
+import { $, api, el } from './common.js'
 
 function cell(value) {
   if (value === null) return el('td', { className: 'null' }, 'NULL')
@@ -21,10 +17,7 @@ function section({ name, columns, rows, total }) {
 }
 
 try {
-  const res = await fetch('/api/tables')
-  if (res.status === 401) location.replace('/')
-  else if (!res.ok) throw new Error()
-  else document.querySelector('#tables').append(...(await res.json()).map(section))
-} catch {
-  document.querySelector('.error').textContent = "Couldn't load the tables"
+  $('#tables').append(...(await api('GET', '/tables')).map(section))
+} catch (err) {
+  $('.error').textContent = err.message
 }

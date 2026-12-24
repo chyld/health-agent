@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Exercises</title>
+  <link rel="icon" href="/icon.svg">
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/exercises.js"></script>
+</head>
+<body>
+  <main class="wide">
+    <header>
+      <h1>Exercises</h1>
+    </header>
+    <nav aria-label="Pages">
+      <a href="/">Log</a>
+      <a href="/exercises" aria-current="page">Exercises</a>
+      <a href="/tables">Tables</a>
+    </nav>
+    <p class="error" id="page-error" role="alert"></p>
+
+    <details id="add">
+      <summary>Add an exercise</summary>
+      <form id="exercise-form">
+        <label>New exercise <input name="name" maxlength="100" placeholder="Bench Press" autocomplete="off" required></label>
+        <label>Type <select name="kind"></select></label>
+        <label>Description <textarea name="description" maxlength="5000" rows="3"></textarea></label>
+        <label>Photos and videos <input name="files" type="file" multiple></label>
+        <button>Add exercise</button>
+        <p class="error" role="alert"></p>
+      </form>
+    </details>
+
+    <p id="empty" hidden>No exercises to show yet.</p>
+    <ul class="cards" id="active"></ul>
+
+    <details id="archived-section" hidden>
+      <summary></summary>
+      <ul class="cards" id="archived"></ul>
+    </details>
+  </main>
+</body>
+</html>

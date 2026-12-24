@@ -75,6 +75,7 @@ export async function buildApp(db: DB, options: { mediaDir: string; logger?: boo
     }
   })
 
+  app.get('/exercises', (_req, reply) => reply.sendFile('exercises.html'))
   app.get('/tables', (_req, reply) => reply.sendFile('tables.html'))
 
   app.get('/api/session', async (req) => ({

@@ -1,0 +1,85 @@
+// Shared by every page.
+
+export const $ = (selector, root = document) => root.querySelector(selector)
+
+export const kinds = {
+  weight_reps: { label: 'Weight + reps', fields: ['weight_lb', 'reps'] },
+  reps: { label: 'Reps only', fields: ['reps', 'added_lb'] },
+  duration: { label: 'Time', fields: ['minutes', 'seconds'] },
+  distance_duration: { label: 'Distance + time', fields: ['distance_miles', 'minutes', 'seconds'] },
+}
+
+export function el(tag, props = {}, ...children) {
+  const node = Object.assign(document.createElement(tag), props)
+  node.append(...children)
+  return node
+}
+
+/** Sends body as JSON, or as is if it's a File. */
+export async function api(method, path, body) {
+  const isFile = body instanceof File
+  let res
+  try {
+    res = await fetch(`/api${path}`, {
+      method,
+      headers: body ? { 'Content-Type': isFile ? body.type : 'application/json' } : {},
+      body: isFile ? body : body && JSON.stringify(body),
+    })
+  } catch {
+    throw new Error("Can't reach the server")
+  }
+  if (res.status === 204) return null
+  const data = await res.json().catch(() => ({}))
+  // The session has ended, and / shows the login form.
+  if (res.status === 401 && path !== '/login') location.replace('/')
+  if (!res.ok) throw new Error(data.message ?? 'Something went wrong')
+  return data
+}
+
+/** Runs an action with its button disabled, showing any failure in errorBox. */
+export async function attempt(button, errorBox, action) {
+  errorBox.textContent = ''
+  button.disabled = true
+  try {
+    await action()
+  } catch (err) {
+    errorBox.textContent = err.message
+  } finally {
+    button.disabled = false
+  }
+}
+
+/** A button that asks on the first press and acts on the second. */
+export function confirmButton(label, ariaLabel, errorBox, action) {
+  const button = el('button', { type: 'button' })
+  const reset = () => {
+    button.classList.remove('confirm')
+    button.textContent = label
+    button.ariaLabel = ariaLabel
+  }
+  reset()
+  button.addEventListener('blur', reset)
+  button.addEventListener('click', () => {
+    if (button.classList.contains('confirm')) return attempt(button, errorBox, action)
+    button.classList.add('confirm')
+    button.textContent = 'Sure?'
+    button.ariaLabel = `Confirm: ${ariaLabel}`
+  })
+  return button
+}
+
+export function onSubmit(form, action) {
+  form.addEventListener('submit', (event) => {
+    event.preventDefault()
+    attempt($('button', form), $('.error', form), () => action(new FormData(form)))
+  })
+}
+
+export function mediaElement(exercise, media, index) {
+  const src = `/api/media/${media.id}`
+  const label = `${exercise.name}, ${media.type.startsWith('video/') ? 'video' : 'photo'} ${index + 1}`
+  if (media.type.startsWith('video/')) {
+    return el('video', { src, controls: true, preload: 'metadata', playsInline: true, ariaLabel: label })
+  }
+  return el('a', { href: src, target: '_blank' }, el('img', { src, alt: label, loading: 'lazy' }))
+}

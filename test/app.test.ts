@@ -151,7 +151,7 @@ test('history is paged, newest first', async () => {
 })
 
 test('tables shows raw rows for the logged-in user only', async () => {
-  const { app, as } = await setup()
+  const { as } = await setup()
   const ann = await as('ann')
   const bob = await as('bob')
   const { id } = (await ann('POST', '/exercises', { name: 'Squat', kind: 'weight_reps' })).body
@@ -162,7 +162,6 @@ test('tables shows raw rows for the logged-in user only', async () => {
   assert.equal(tables[2].rows[0].weight_lb, 225)
   assert.deepEqual(tables[0].columns[0], { name: 'id', type: 'INTEGER' })
   assert.deepEqual((await bob('GET', '/tables')).body.map((t: any) => t.total), [0, 0, 0])
-  assert.match((await app.inject('/tables')).headers['content-type'] as string, /text\/html/)
 })
 
 test('exercises have a description', async () => {
@@ -206,4 +205,13 @@ test('media: upload, stream, list, delete, and keep private', async () => {
 
   assert.equal((await app.inject({ method: 'DELETE', url, cookies: annCookie })).statusCode, 204)
   assert.equal(readdirSync(mediaDir).length, 1)
+})
+
+test('pages are served', async () => {
+  const { app } = await setup()
+  for (const url of ['/', '/exercises', '/tables']) {
+    const res = await app.inject(url)
+    assert.equal(res.statusCode, 200, url)
+    assert.match(res.headers['content-type'] as string, /text\/html/)
+  }
 })
