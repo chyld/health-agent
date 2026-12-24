@@ -145,7 +145,7 @@ function buildServer(db: DB, agent: Agent, log: FastifyInstance['log']): McpServ
     "Adds to the note for a day, on a new line if it already has one. The result is the day's whole note.",
     object({
       date: dateSchema,
-      text: { type: 'string', minLength: 1, maxLength: MAX_NOTE, description: "The note, in the user's own words" },
+      text: { type: 'string', maxLength: MAX_NOTE, description: "The note, in the user's own words" },
     }, ['text']), false, ({ date, text }) => ({ saved: withoutNames(addToNote(db, userId, dayFor(date), text, agent.name)) }))
 
   tool<{ exercise?: string; limit?: number }>('recent_sets', 'Lists logged sets, newest first. Times are in UTC. Sets logged for another day have only a date.',

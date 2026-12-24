@@ -137,7 +137,7 @@ test('adds to notes without replacing them', async () => {
   assert.deepEqual((await call('log_note', { date: '2026-12-01', text: ' Knee sore ' })).ok.saved, both)
   assert.deepEqual((await call('log_note', { date: '2026-12-01', text: 'Knee sore' })).ok.saved, both, 'a retry adds nothing')
   assert.match((await call('log_note', { date: '2026-12-01', text: 'x'.repeat(4990) })).error!, /5000 characters/)
-  assert.match((await call('log_note', { date: '2026-12-01', text: '  ' })).error!, /empty/)
+  for (const text of ['', '  ']) assert.match((await call('log_note', { date: '2026-12-01', text })).error!, /Nothing was added.*unchanged/)
   assert.match((await call('log_note', { date: '2999-01-01', text: 'x' })).error!, /future/)
   assert.deepEqual((await call('recent_notes')).ok, [both])
   // Who wrote it: the user first, then the agent. Then the user edits one the agent made.

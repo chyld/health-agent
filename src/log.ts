@@ -183,7 +183,7 @@ export function saveNote(db: DB, userId: number, date: string, text: string, log
 export function addToNote(db: DB, userId: number, date: string, text: string, loggedBy: string | null): Note {
   checkDate(date)
   const added = text.trim()
-  if (!added) throw new LogError(400, 'The note is empty')
+  if (!added) throw new LogError(400, 'Nothing was added, because the text was blank. Any note already there is unchanged, and can only be erased in the app.')
   const current = findNote(db, userId, date)
   if (current && `\n${current.text}\n`.includes(`\n${added}\n`)) return current
   const combined = current ? `${current.text}\n${added}` : added
