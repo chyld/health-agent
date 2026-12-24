@@ -24,7 +24,7 @@ async function setup() {
     const res = await app.inject({ method: 'POST', url: '/api/login', payload: { username, password: 'correct horse' } })
     assert.equal(res.statusCode, 204)
     const cookies = { exercise_session: res.cookies[0].value }
-    return async (method: 'GET' | 'POST' | 'PATCH' | 'DELETE', url: string, payload?: object) => {
+    return async (method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', url: string, payload?: object) => {
       const r = await app.inject({ method, url: `/api${url}`, cookies, payload })
       return { status: r.statusCode, body: r.body ? r.json() : null }
     }
@@ -46,7 +46,7 @@ test('login rejects bad credentials and logout ends the session', async () => {
 test('data routes need a session, and expired sessions do not count', async () => {
   const { app, db, as } = await setup()
   for (const [method, url] of [['GET', '/api/exercises'], ['POST', '/api/exercises'], ['GET', '/api/exercises/1'], ['PATCH', '/api/exercises/1'],
-    ['GET', '/api/sets'], ['POST', '/api/sets'], ['GET', '/api/calendar'],
+    ['GET', '/api/sets'], ['POST', '/api/sets'], ['GET', '/api/calendar'], ['GET', '/api/notes'], ['PUT', '/api/notes/2026-01-01'],
     ['POST', '/api/exercises/1/media'],
     ['GET', '/api/days'], ['PATCH', '/api/days/2026-01-01'],
     ['GET', '/api/agents'], ['POST', '/api/agents'], ['DELETE', '/api/agents/1'],
@@ -206,6 +206,23 @@ test('calendar: every set in a range, with its tag', async () => {
   assert.equal((await ann('GET', '/calendar?from=2026-01-01')).status, 400)
 })
 
+test('notes: one per day, editable, and private', async () => {
+  const { as } = await setup()
+  const ann = await as('ann')
+  const bob = await as('bob')
+  assert.deepEqual((await ann('PUT', '/notes/2026-01-01', { text: ' Slept badly.\nLeft early. ' })).body, { date: '2026-01-01', text: 'Slept badly.\nLeft early.' })
+  await ann('PUT', '/notes/2026-01-02', { text: 'Better' })
+  await ann('PUT', '/notes/2026-01-01', { text: 'Tired' })
+  await bob('PUT', '/notes/2026-01-01', { text: "Bob's" })
+  assert.deepEqual((await ann('GET', '/notes')).body, [{ date: '2026-01-02', text: 'Better' }, { date: '2026-01-01', text: 'Tired' }])
+  await ann('PUT', '/notes/2026-01-02', { text: ' ' })
+  assert.deepEqual((await ann('GET', '/notes')).body, [{ date: '2026-01-01', text: 'Tired' }])
+  assert.deepEqual((await bob('GET', '/notes')).body, [{ date: '2026-01-01', text: "Bob's" }])
+  assert.equal((await ann('PUT', '/notes/2026-02-30', { text: 'x' })).status, 400)
+  assert.equal((await ann('PUT', '/notes/2999-01-01', { text: 'x' })).status, 400)
+  assert.equal((await ann('PUT', '/notes/2026-01-01', { text: 'x'.repeat(5001) })).status, 400)
+})
+
 test('exercises have a description', async () => {
   const { as } = await setup()
   const ann = await as('ann')
@@ -250,7 +267,7 @@ test('media: upload, stream, list, and keep private', async () => {
 
 test('pages are served', async () => {
   const { app } = await setup()
-  for (const url of ['/', '/daily', '/profile', '/tags', '/calendar', '/history', '/exercises', '/exercises/new', '/exercises/squat-k7m2x9qf4t']) {
+  for (const url of ['/', '/daily', '/profile', '/tags', '/calendar', '/history', '/notes', '/exercises', '/exercises/new', '/exercises/squat-k7m2x9qf4t']) {
     const res = await app.inject(url)
     assert.equal(res.statusCode, 200, url)
     assert.match(res.headers['content-type'] as string, /text\/html/)

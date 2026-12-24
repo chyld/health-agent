@@ -2,14 +2,14 @@ import { $, api, el } from './common.js'
 import { createHistory, dayOf } from './history.js'
 import './topbar.js'
 
-// ---- Sets or daily entries, from the end of the address
+// ---- Which history to show, from the end of the address
 
 function showView() {
-  const daily = location.hash === '#daily'
-  $('#sets-view').hidden = daily
-  $('#daily-view').hidden = !daily
-  for (const link of document.querySelectorAll('.switch a')) {
-    link.ariaCurrent = (link.hash === '#daily') === daily ? 'true' : null
+  const links = [...document.querySelectorAll('.switch a')]
+  const chosen = links.find((link) => link.hash === location.hash) ?? links[0]
+  for (const link of links) {
+    link.ariaCurrent = link === chosen ? 'true' : null
+    $(`${link.hash}-view`).hidden = link !== chosen
   }
 }
 addEventListener('hashchange', showView)
@@ -71,5 +71,16 @@ async function loadDays() {
   $('#no-days').hidden = days.length > 0
 }
 
+// ---- Notes
+
+async function loadNotes() {
+  const notes = await api('GET', '/notes') // newest first
+  $('#notes').replaceChildren(...notes.map(({ date, text }) => el('li', {},
+    el('a', { href: `/notes?date=${date}`, ariaLabel: `Edit ${formatDate(date)}` }, formatDate(date)),
+    el('p', {}, text))))
+  $('#no-notes').hidden = notes.length > 0
+}
+
 createHistory({ onChange: renderWeek }).load().catch((err) => { $('#history-error').textContent = err.message })
 loadDays().catch((err) => { $('#days-error').textContent = err.message })
+loadNotes().catch((err) => { $('#notes-error').textContent = err.message })

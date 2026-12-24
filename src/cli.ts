@@ -128,7 +128,7 @@ const commands: Record<string, { args: number; run: (...args: string[]) => void 
     args: 1,
     async run(username) {
       const user = findUser(username)
-      console.log(`This permanently deletes ${user.username}, their exercises, photos, videos, daily entries and ${user.sets} logged sets.`)
+      console.log(`This permanently deletes ${user.username}, their exercises, photos, videos, daily entries, notes and ${user.sets} logged sets.`)
       if (await ask('Type the username to confirm: ') !== user.username) throw new CliError('Not deleted')
       const media = db.prepare(`
         SELECT file FROM media JOIN exercises ON exercises.id = exercise_id WHERE user_id = ?

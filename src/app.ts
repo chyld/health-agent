@@ -7,7 +7,7 @@ import type { Readable } from 'node:stream'
 import { addAgent, agentNamePattern, agentNameRule, listAgents } from './agents.ts'
 import { login, logout, SESSION_DAYS, sessionUser, type User } from './auth.ts'
 import { isUniqueViolation, type DB } from './db.ts'
-import { daySchema, fieldsFor, listCalendar, listDays, listSets, logDay, logSets, setSchema, type DayFields, type Kind, type SetFields } from './log.ts'
+import { daySchema, fieldsFor, listCalendar, listDays, listNotes, listSets, logDay, logSets, saveNote, setSchema, type DayFields, type Kind, type SetFields } from './log.ts'
 import { registerMcp } from './mcp.ts'
 import { MAX_MEDIA_BYTES, mediaTypes, removeMedia, saveMedia, TooLargeError } from './media.ts'
 import { newPublicId, publicIdFrom } from './public-id.ts'
@@ -85,6 +85,7 @@ export async function buildApp(db: DB, options: { mediaDir: string; logger?: boo
   app.get('/exercises', (_req, reply) => reply.sendFile('exercises.html'))
   app.get('/exercises/new', (_req, reply) => reply.sendFile('new-exercise.html'))
   app.get('/history', (_req, reply) => reply.sendFile('history.html'))
+  app.get('/notes', (_req, reply) => reply.sendFile('notes.html'))
   app.get('/profile', (_req, reply) => reply.sendFile('profile.html'))
   app.get('/tags', (_req, reply) => reply.sendFile('tags.html'))
   app.get('/exercises/:ref', (_req, reply) => reply.sendFile('exercise.html'))
@@ -249,6 +250,11 @@ export async function buildApp(db: DB, options: { mediaDir: string; logger?: boo
 
     api.patch<{ Params: { date: string }; Body: DayFields }>('/days/:date', body([], daySchema),
       async (req) => logDay(db, req.user.id, req.params.date, req.body))
+
+    api.get('/notes', async (req) => listNotes(db, req.user.id))
+
+    api.put<{ Params: { date: string }; Body: { text: string } }>('/notes/:date', body(['text'], { text: { type: 'string', maxLength: 5000 } }),
+      async (req) => saveNote(db, req.user.id, req.params.date, req.body.text))
 
     // Newest first, by when they were done. Pass ?before=<id of the last set you have> for the next page,
     // and ?exercise_id= for just one exercise.

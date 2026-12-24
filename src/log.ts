@@ -138,3 +138,21 @@ export function logDay(db: DB, userId: number, date: string, values: DayFields):
   `).run(userId, date, weight_lb, calories_in, calories_out)
   return find.get(userId, date) as Day
 }
+
+export type Note = { date: string; text: string }
+
+export const listNotes = (db: DB, userId: number) =>
+  db.prepare('SELECT date, text FROM notes WHERE user_id = ? ORDER BY date DESC').all(userId) as Note[]
+
+/** Saves the note for a day, replacing any it had. Blank text removes it. */
+export function saveNote(db: DB, userId: number, date: string, text: string): Note {
+  checkDate(date)
+  const note = { date, text: text.trim() }
+  if (note.text) {
+    db.prepare('INSERT INTO notes (user_id, date, text) VALUES (?, ?, ?) ON CONFLICT (user_id, date) DO UPDATE SET text = excluded.text')
+      .run(userId, date, note.text)
+  } else {
+    db.prepare('DELETE FROM notes WHERE user_id = ? AND date = ?').run(userId, date)
+  }
+  return note
+}

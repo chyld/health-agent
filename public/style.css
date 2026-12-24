@@ -49,11 +49,12 @@ nav a[aria-current] { color: var(--accent); background: color-mix(in srgb, var(-
 nav a::before { content: ''; width: 1.15rem; height: 1.15rem; background: currentColor; mask: var(--icon) center / contain no-repeat; }
 .nav-log { --icon: url(/icons/log.svg); }
 .nav-daily { --icon: url(/icons/daily.svg); }
+.nav-notes { --icon: url(/icons/notes.svg); }
 .nav-calendar { --icon: url(/icons/calendar.svg); }
 .nav-history { --icon: url(/icons/history.svg); }
 .nav-exercises { --icon: url(/icons/exercises.svg); }
 .nav-tags { --icon: url(/icons/tags.svg); }
-@media (max-width: 66rem) {
+@media (max-width: 73rem) {
   body { padding-bottom: calc(4.25rem + env(safe-area-inset-bottom)); }
   main { padding-top: 1.5rem; }
   nav { margin: 0; position: fixed; z-index: 10; inset: auto 0 0; justify-content: space-around; gap: 0; background: var(--panel);
@@ -62,10 +63,15 @@ nav a::before { content: ''; width: 1.15rem; height: 1.15rem; background: curren
   nav a::before { width: 1.4rem; height: 1.4rem; }
 }
 
+@media (max-width: 30rem) {
+  nav { padding-inline: .15rem; }
+  nav a { padding-inline: 0; font-size: .66rem; }
+}
+
 /* Forms */
 form { display: grid; gap: 1rem; }
-#set-form, #login-form, #day-form, #editor form, #exercise-form { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
-#set-form, #login-form, #day-form, #editor form, #exercise-form { padding: 1.15rem; }
+#set-form, #login-form, #day-form, #editor form, #exercise-form, #note-form { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
+#set-form, #login-form, #day-form, #editor form, #exercise-form, #note-form { padding: 1.15rem; }
 label { display: grid; gap: .3rem; font-size: .875rem; font-weight: 500; color: var(--muted); min-width: 0; }
 input, select, textarea, button { font: inherit; color: var(--text); min-height: 2.9rem; border-radius: 10px; border: 1px solid var(--line); }
 input, select, textarea { width: 100%; padding: 0 .8rem; background: var(--field); font-weight: 400; transition: border-color .15s; }
@@ -134,6 +140,11 @@ details[open] > summary::before { rotate: 45deg; }
 .switch a[aria-current] { color: var(--accent); background: color-mix(in srgb, var(--accent) 13%, transparent); }
 #sets-view { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.75rem; }
 
+#notes { display: grid; gap: .6rem; }
+#notes li { display: block; padding: .8rem 1rem; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
+#notes a { font-size: .875rem; font-weight: 600; }
+#notes p { margin: .25rem 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+
 /* Lists and history */
 ul { list-style: none; margin: 0; padding: 0; }
 li { display: flex; align-items: center; gap: .5rem; padding: .5rem 0; border-bottom: 1px solid var(--line); }
@@ -147,7 +158,7 @@ li button { font-size: .875rem; min-height: 2.5rem; padding: 0 .7rem; }
 #history li { padding: .6rem 1rem; }
 #history li:last-child { border-bottom: 0; }
 #history h2:first-child { margin-top: 0; }
-#history > p, #no-days, #empty { margin: 0; padding: 1.5rem; text-align: center; color: var(--muted); border: 1.5px dashed var(--line); border-radius: var(--radius); }
+#history > p, #no-days, #no-notes, #empty { margin: 0; padding: 1.5rem; text-align: center; color: var(--muted); border: 1.5px dashed var(--line); border-radius: var(--radius); }
 #older { width: 100%; margin-top: 1rem; }
 
 /* Photos and videos */
@@ -183,15 +194,18 @@ button.tag[aria-pressed=true] { background: var(--c); color: light-dark(#fff, #1
 .weekdays, #days-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
 .weekdays { padding: .5rem 0; text-align: center; font-size: .8rem; font-weight: 600; color: var(--muted); }
 #days-grid { list-style: none; margin: 0; padding: 0; gap: 1px; background: var(--line); border-top: 1px solid var(--line); }
-#days-grid li { display: block; min-height: 6rem; padding: .4rem; border: 0; background: var(--panel); }
+#days-grid li { position: relative; display: block; min-height: 6rem; padding: .4rem; border: 0; background: var(--panel); }
 #days-grid .date { display: inline-grid; place-items: center; min-width: 1.6rem; height: 1.6rem; font-size: .85rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 #days-grid .today .date { border-radius: 99px; background: var(--accent); color: var(--on-accent); }
 .dots { display: flex; flex-wrap: wrap; gap: .25rem; margin-top: .25rem; }
 .dot { flex: none; width: .7rem; height: .7rem; border-radius: 50%; background: var(--dot, var(--muted)); }
+#days-grid .star { position: absolute; top: .4rem; right: .5rem; }
+.star { color: light-dark(#c98a00, var(--plate-yellow)); font-size: 1.15rem; line-height: 1.6rem; text-decoration: none; }
 .legend { display: flex; flex-wrap: wrap; gap: .4rem 1.1rem; }
 .legend li { gap: .4rem; padding: 0; border: 0; font-size: .875rem; color: var(--muted); }
 @media (max-width: 40rem) {
   #days-grid li { min-height: 4.5rem; padding: .25rem; }
+  #days-grid .star { top: .25rem; right: .2rem; font-size: .95rem; }
   .dots { gap: .15rem; }
   .dot { width: .5rem; height: .5rem; }
 }

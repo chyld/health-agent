@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Notes</title>
+  <link rel="icon" href="/icon.svg">
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/notes.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/"><img src="/icon.svg" alt="">Exercise tracker</a>
+    <nav aria-label="Pages">
+      <a class="nav-log" href="/">Log</a>
+      <a class="nav-daily" href="/daily">Daily</a>
+      <a class="nav-notes" href="/notes" aria-current="page">Notes</a>
+      <a class="nav-calendar" href="/calendar">Calendar</a>
+      <a class="nav-history" href="/history">History</a>
+      <a class="nav-exercises" href="/exercises">Exercises</a>
+      <a class="nav-tags" href="/tags">Tags</a>
+    </nav>
+    <a id="username" href="/profile"></a>
+    <button id="logout">Log out</button>
+    <span class="error" id="logout-error" role="alert"></span>
+  </header>
+
+  <main>
+    <h1>Notes</h1>
+
+    <form id="note-form">
+      <label>Date <input name="date" type="date" required></label>
+      <label>Note <textarea name="text" maxlength="5000" rows="8" disabled></textarea></label>
+      <button class="primary" disabled>Save note</button>
+      <p class="error" role="alert"></p>
+    </form>
+  </main>
+</body>
+</html>

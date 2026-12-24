@@ -10,20 +10,23 @@ let month = firstOfMonth(new Date())
 
 const dot = (tag) => el('span', { className: `dot ${tag ? `tag-${tag.color}` : ''}` })
 
-function dayCell(date, sets) {
+function dayCell(date, sets, note) {
   const isToday = date.toDateString() === new Date().toDateString()
   const label = `${date.toLocaleDateString(undefined, { month: 'long', day: 'numeric' })}: ${sets.length} ${sets.length === 1 ? 'set' : 'sets'}`
   const dots = sets.map((set) => Object.assign(dot(tagOf(set)), { title: `${set.exercise}${set.tag ? ` (${set.tag})` : ''}` }))
+  const star = note && el('a', { className: 'star', href: `/notes?date=${note.date}`, title: note.text, ariaLabel: 'Has a note' }, '★')
   return el('li', { className: isToday ? 'today' : '' },
     el('span', { className: 'date', ariaHidden: 'true' }, String(date.getDate())),
     el('span', { className: 'sr-only' }, label),
+    ...(star ? [star] : []),
     el('div', { className: 'dots', ariaHidden: 'true' }, ...dots))
 }
 
-function render(sets) {
+function render(sets, notes) {
   const byDay = Map.groupBy(sets, (set) => dayOf(set).toDateString())
   const count = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate()
-  const cells = Array.from({ length: count }, (_, i) => addDays(month, i)).map((date) => dayCell(date, byDay.get(date.toDateString()) ?? []))
+  const cells = Array.from({ length: count }, (_, i) => addDays(month, i)).map((date) =>
+    dayCell(date, byDay.get(date.toDateString()) ?? [], notes.find((n) => n.date === isoDate(date))))
   cells[0].style.gridColumnStart = month.getDay() + 1
   $('#days-grid').replaceChildren(...cells)
 }
@@ -33,13 +36,13 @@ async function show(date) {
   $('#month').textContent = month.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })
   $('#next').disabled = month >= firstOfMonth(new Date())
   $('#page-error').textContent = ''
-  render([])
+  render([], [])
   // Set times are in UTC, so ask for a day more on each side. Only this month's days are drawn.
   const nextMonth = new Date(month.getFullYear(), month.getMonth() + 1, 1)
   const query = new URLSearchParams({ from: isoDate(addDays(month, -1)), before: isoDate(addDays(nextMonth, 2)) })
   try {
-    const sets = await api('GET', `/calendar?${query}`)
-    if (month === date) render(sets) // unless another month was picked meanwhile
+    const [sets, notes] = await Promise.all([api('GET', `/calendar?${query}`), api('GET', '/notes')])
+    if (month === date) render(sets, notes) // unless another month was picked meanwhile
   } catch (err) {
     if (month === date) $('#page-error').textContent = err.message
   }
@@ -53,6 +56,7 @@ $('#this-month').addEventListener('click', () => show(firstOfMonth(new Date())))
 // 2023 began on a Sunday.
 $('#weekdays').append(...Array.from({ length: 7 }, (_, i) =>
   el('span', {}, new Date(2023, 0, i + 1).toLocaleDateString(undefined, { weekday: 'short' }))))
-$('#legend').append(...tags.map((tag) => el('li', {}, dot(tag), tag.name)), el('li', {}, dot(), 'No tag'))
+$('#legend').append(...tags.map((tag) => el('li', {}, dot(tag), tag.name)), el('li', {}, dot(), 'No tag'),
+  el('li', {}, el('span', { className: 'star' }, '★'), 'Note'))
 
 show(month)

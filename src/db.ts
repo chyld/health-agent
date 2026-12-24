@@ -134,6 +134,14 @@ export const migrations: (string | ((db: DB) => void))[] = [
   DROP TABLE exercise_tags;
   DROP TABLE tags;
   `,
+  `
+  CREATE TABLE notes (
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    date TEXT NOT NULL,
+    text TEXT NOT NULL,
+    PRIMARY KEY (user_id, date)
+  ) STRICT;
+  `,
 ]
 
 export function openDb(path: string): DB {
