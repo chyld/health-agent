@@ -53,7 +53,7 @@ const EXERCISE = `
     (SELECT json_group_array(tag_id ORDER BY tag_id) FROM exercise_tags WHERE exercise_id = exercises.id) AS tag_ids
   FROM exercises WHERE user_id = ?`
 const SET = `
-  SELECT sets.id, exercise_id, exercises.name AS exercise, performed_at,
+  SELECT sets.id, exercise_id, exercises.name AS exercise, kind, performed_at,
     reps, weight_lb, duration_seconds, distance_miles
   FROM sets JOIN exercises ON exercises.id = exercise_id WHERE user_id = ?`
 
@@ -95,6 +95,7 @@ export async function buildApp(db: DB, options: { mediaDir: string; logger?: boo
 
   app.get('/daily', (_req, reply) => reply.sendFile('daily.html'))
   app.get('/exercises', (_req, reply) => reply.sendFile('exercises.html'))
+  app.get('/exercises/:id(^\\d+$)', (_req, reply) => reply.sendFile('exercise.html'))
   app.get('/tables', (_req, reply) => reply.sendFile('tables.html'))
 
   app.get('/api/session', async (req) => ({
@@ -148,6 +149,9 @@ export async function buildApp(db: DB, options: { mediaDir: string; logger?: boo
 
     api.get('/exercises', async (req) =>
       db.prepare(`${EXERCISE} ORDER BY name`).all(req.user.id).map(toExercise))
+
+    api.get<{ Params: { id: string } }>('/exercises/:id', async (req, reply) =>
+      findExercise(req.user.id, Number(req.params.id)) ?? reply.code(404).send({ message: 'Exercise not found' }))
 
     api.post<{ Body: { name: string; description?: string; kind: Kind; tag_ids?: number[] } }>('/exercises',
       body(['name', 'kind'], { name, description, kind, tag_ids }),
@@ -337,11 +341,14 @@ export async function buildApp(db: DB, options: { mediaDir: string; logger?: boo
       }))
     })
 
-    // Newest first. Pass ?before=<id of the last set you have> for the next page.
-    api.get<{ Querystring: { before?: string } }>('/sets', async (req) => {
+    // Newest first. Pass ?before=<id of the last set you have> for the next page,
+    // and ?exercise_id= for just one exercise.
+    api.get<{ Querystring: { before?: string; exercise_id?: string } }>('/sets', async (req) => {
       const before = Number(req.query.before) || Number.MAX_SAFE_INTEGER
-      const rows = db.prepare(`${SET} AND sets.id < ? ORDER BY sets.id DESC LIMIT ?`)
-        .all(req.user.id, before, PAGE_SIZE + 1)
+      const exerciseId = req.query.exercise_id === undefined ? null : Number(req.query.exercise_id)
+      const rows = db.prepare(`
+        ${SET} AND sets.id < ? AND exercise_id = coalesce(?, exercise_id) ORDER BY sets.id DESC LIMIT ?
+      `).all(req.user.id, before, exerciseId, PAGE_SIZE + 1)
       return { sets: rows.slice(0, PAGE_SIZE), more: rows.length > PAGE_SIZE }
     })
 

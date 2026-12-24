@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Exercise</title>
+  <link rel="icon" href="/icon.svg">
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/exercise.js"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <h1 id="name">Exercise</h1>
+    </header>
+    <nav aria-label="Pages">
+      <a href="/">Log</a>
+      <a href="/daily">Daily</a>
+      <a href="/exercises" aria-current="true">Exercises</a>
+      <a href="/tables">Tables</a>
+    </nav>
+    <p class="error" id="page-error" role="alert"></p>
+
+    <div id="details" hidden>
+      <section id="view" aria-label="Details">
+        <p id="summary"></p>
+        <div class="tags" id="tags"></div>
+        <p class="description" id="description"></p>
+        <div class="media large" id="media"></div>
+        <div class="actions">
+          <a class="button primary" id="log">Log a set</a>
+          <button id="edit">Edit</button>
+          <button id="archive"></button>
+        </div>
+      </section>
+      <div id="editor" hidden></div>
+
+      <section aria-label="History">
+        <p class="error" id="history-error" role="alert"></p>
+        <div id="history"></div>
+        <button id="older" hidden>Show older</button>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

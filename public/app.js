@@ -1,4 +1,5 @@
-import { $, api, attempt, confirmButton, el, hasTags, kinds, mediaElement, onSubmit, tagToggles } from './common.js'
+import { $, api, attempt, el, hasTags, kinds, mediaElement, onSubmit, tagToggles } from './common.js'
+import { createHistory } from './history.js'
 
 const inputs = {
   weight_lb: { label: 'Weight (lb)', step: 'any', required: true },
@@ -10,9 +11,8 @@ const inputs = {
 }
 
 let exercises = []
-let sets = []
 const filter = new Set() // ids of the tags being filtered by
-let more = false
+const history = createHistory()
 
 // ---- Views
 
@@ -23,11 +23,8 @@ function showLogin(hasUsers) {
 }
 
 async function showApp(username) {
-  const [allExercises, tags, page] = await Promise.all([
-    api('GET', '/exercises'), api('GET', '/tags'), api('GET', '/sets')])
+  const [allExercises, tags] = await Promise.all([api('GET', '/exercises'), api('GET', '/tags'), history.load()])
   exercises = allExercises
-  sets = page.sets
-  more = page.more
   $('#username').textContent = username
   $('#login-view').hidden = true
   $('#app-view').hidden = false
@@ -35,7 +32,13 @@ async function showApp(username) {
   const useful = tags.filter((t) => exercises.some((e) => !e.archived_at && e.tag_ids.includes(t.id)))
   $('#tag-filter').replaceChildren(...tagToggles(useful, filter, renderPicker))
   renderPicker()
-  renderHistory()
+  // Links from an exercise's page look like /?exercise=3
+  const wanted = new URLSearchParams(location.search).get('exercise')
+  if (wanted && exercises.some((e) => String(e.id) === wanted && !e.archived_at)) {
+    exerciseSelect.value = wanted
+    renderFields()
+    renderHowTo()
+  }
 }
 
 async function start() {
@@ -97,65 +100,8 @@ onSubmit(setForm, async (data) => {
     body.duration_seconds = Number(data.get('minutes')) * 60 + Number(data.get('seconds'))
     if (!body.duration_seconds) throw new Error('Enter a time')
   }
-  sets.unshift(await api('POST', '/sets', body))
-  renderHistory()
+  history.add(await api('POST', '/sets', body))
 })
-
-// ---- History
-
-function formatDuration(total) {
-  const h = Math.floor(total / 3600)
-  const m = Math.floor(total / 60) % 60
-  const s = String(total % 60).padStart(2, '0')
-  return h ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`
-}
-
-function describe(set) {
-  if (set.distance_miles !== null) return `${set.distance_miles} mi in ${formatDuration(set.duration_seconds)}`
-  if (set.duration_seconds !== null) return formatDuration(set.duration_seconds)
-  const kind = exercises.find((e) => e.id === set.exercise_id)?.kind
-  if (kind === 'reps') return `${set.reps} reps${set.weight_lb ? ` + ${set.weight_lb} lb` : ''}`
-  return `${set.weight_lb} lb × ${set.reps}`
-}
-
-function renderHistory() {
-  const history = $('#history')
-  history.replaceChildren()
-  let day, list
-  for (const set of sets) {
-    const date = new Date(set.performed_at)
-    if (date.toDateString() !== day) {
-      day = date.toDateString()
-      list = el('ul')
-      const title = day === new Date().toDateString() ? 'Today'
-        : date.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })
-      history.append(el('h2', { textContent: title }), list)
-    }
-    list.append(setRow(set, date))
-  }
-  if (!sets.length) history.append(el('p', { textContent: 'No sets logged yet.' }))
-  $('#older').hidden = !more
-}
-
-function setRow(set, date) {
-  const remove = confirmButton('Delete', `Delete ${set.exercise}, ${describe(set)}`, $('#history-error'), async () => {
-    await api('DELETE', `/sets/${set.id}`)
-    sets = sets.filter((s) => s !== set)
-    renderHistory()
-  })
-  return el('li', {},
-    el('span', { className: 'name' }, set.exercise,
-      el('small', { textContent: date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) })),
-    el('span', { className: 'value', textContent: describe(set) }), remove)
-}
-
-$('#older').addEventListener('click', (event) =>
-  attempt(event.currentTarget, $('#history-error'), async () => {
-    const page = await api('GET', `/sets?before=${sets.at(-1)?.id ?? ''}`)
-    sets.push(...page.sets)
-    more = page.more
-    renderHistory()
-  }))
 
 // ---- Session
 
@@ -168,7 +114,7 @@ onSubmit($('#login-form'), async (data) => {
 $('#logout').addEventListener('click', (event) =>
   attempt(event.currentTarget, $('#history-error'), async () => {
     await api('POST', '/logout')
-    location.reload()
+    location.replace('/')
   }))
 
 start().catch((err) => {

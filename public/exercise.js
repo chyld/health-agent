@@ -1,0 +1,96 @@
+import { $, api, attempt, confirmButton, el, kinds, mediaElement, tagChip } from './common.js'
+import { checkFiles, kindOptions, mediaTypes, tagPicker, uploadFiles } from './exercise-form.js'
+import { createHistory } from './history.js'
+
+const id = Number(location.pathname.split('/').at(-1))
+let exercise
+let tags
+
+function showDetails() {
+  document.title = exercise.name
+  $('#name').textContent = exercise.name
+  const count = `${exercise.set_count} ${exercise.set_count === 1 ? 'set' : 'sets'} logged`
+  $('#summary').textContent = `${kinds[exercise.kind].label}, ${count}${exercise.archived_at ? ', archived' : ''}`
+  $('#tags').replaceChildren(...tags.filter((t) => exercise.tag_ids.includes(t.id)).map(tagChip))
+  $('#description').textContent = exercise.description
+  $('#media').replaceChildren(...exercise.media.map((m, i) => mediaElement(exercise, m, i)))
+  $('#log').href = `/?exercise=${id}`
+  $('#log').hidden = Boolean(exercise.archived_at)
+  $('#archive').textContent = exercise.archived_at ? 'Restore' : 'Archive'
+  $('#editor').hidden = true
+  $('#editor').replaceChildren()
+  $('#view').hidden = false
+}
+
+function edit() {
+  const errorBox = el('p', { className: 'error', role: 'alert' })
+  const name = el('input', { name: 'name', value: exercise.name, maxLength: 100, required: true })
+  const form = el('form', {}, el('label', {}, 'Name', name))
+  if (!exercise.set_count) {
+    const kind = el('select', { name: 'kind' }, ...kindOptions())
+    kind.value = exercise.kind
+    form.append(el('label', {}, 'Type', kind))
+  }
+  const selected = new Set(exercise.tag_ids)
+  const description = el('textarea', { name: 'description', value: exercise.description, maxLength: 5000, rows: 4 })
+  const files = el('input', { type: 'file', multiple: true, accept: mediaTypes.join() })
+  const save = el('button', { className: 'primary', textContent: 'Save' })
+  const cancel = el('button', { type: 'button', textContent: 'Cancel' })
+  cancel.addEventListener('click', showDetails)
+  form.append(
+    el('label', {}, 'Description', description),
+    tagPicker(tags, selected, errorBox),
+    el('div', { className: 'media' }, ...exercise.media.map((m, i) => editableMedia(m, i, errorBox))),
+    el('label', {}, 'Add photos and videos', files),
+    el('div', { className: 'actions' }, save, cancel),
+    errorBox)
+  form.addEventListener('submit', (event) => {
+    event.preventDefault()
+    attempt(save, errorBox, async () => {
+      const chosen = checkFiles(files)
+      const changes = { ...Object.fromEntries(new FormData(form)), tag_ids: [...selected] }
+      Object.assign(exercise, await api('PATCH', `/exercises/${id}`, changes))
+      $('#page-error').textContent = ''
+      await uploadFiles(exercise, chosen, save).catch((err) => { $('#page-error').textContent = err.message })
+      showDetails()
+    })
+  })
+  $('#view').hidden = true
+  $('#media').replaceChildren() // or a playing video would keep its sound going
+  $('#editor').replaceChildren(form)
+  $('#editor').hidden = false
+  name.focus()
+}
+
+function editableMedia(media, index, errorBox) {
+  const item = el('div', {}, mediaElement(exercise, media, index))
+  item.append(confirmButton('Remove', `Remove ${media.type.startsWith('video/') ? 'video' : 'photo'} ${index + 1}`,
+    errorBox, async () => {
+      await api('DELETE', `/media/${media.id}`)
+      exercise.media = exercise.media.filter((m) => m !== media)
+      item.remove()
+    }))
+  return item
+}
+
+$('#edit').addEventListener('click', edit)
+$('#archive').addEventListener('click', (event) => attempt(event.currentTarget, $('#page-error'), async () => {
+  Object.assign(exercise, await api('PATCH', `/exercises/${id}`, { archived: !exercise.archived_at }))
+  showDetails()
+}))
+
+try {
+  const history = createHistory({
+    exerciseId: id,
+    onDelete() {
+      exercise.set_count--
+      if (!$('#view').hidden) showDetails()
+    },
+  })
+  ;[exercise, tags] = await Promise.all([api('GET', `/exercises/${id}`), api('GET', '/tags')])
+  await history.load()
+  showDetails()
+  $('#details').hidden = false
+} catch (err) {
+  $('#page-error').textContent = err.message
+}

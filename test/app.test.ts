@@ -44,7 +44,7 @@ test('login rejects bad credentials and logout ends the session', async () => {
 
 test('data routes need a session, and expired sessions do not count', async () => {
   const { app, db, as } = await setup()
-  for (const [method, url] of [['GET', '/api/exercises'], ['POST', '/api/exercises'], ['PATCH', '/api/exercises/1'],
+  for (const [method, url] of [['GET', '/api/exercises'], ['POST', '/api/exercises'], ['GET', '/api/exercises/1'], ['PATCH', '/api/exercises/1'],
     ['GET', '/api/sets'], ['POST', '/api/sets'], ['DELETE', '/api/sets/1'],
     ['GET', '/api/tables'], ['POST', '/api/exercises/1/media'], ['GET', '/api/tags'], ['POST', '/api/tags'], ['PATCH', '/api/tags/1'], ['DELETE', '/api/tags/1'],
     ['GET', '/api/days'], ['PATCH', '/api/days/2026-01-01'], ['DELETE', '/api/days/2026-01-01'],
@@ -212,7 +212,7 @@ test('media: upload, stream, list, delete, and keep private', async () => {
 
 test('pages are served', async () => {
   const { app } = await setup()
-  for (const url of ['/', '/daily', '/exercises', '/tables']) {
+  for (const url of ['/', '/daily', '/exercises', '/exercises/1', '/tables']) {
     const res = await app.inject(url)
     assert.equal(res.statusCode, 200, url)
     assert.match(res.headers['content-type'] as string, /text\/html/)
@@ -279,4 +279,22 @@ test('tags: create, color, attach, rename, delete, and keep private', async () =
   assert.equal((await ann('DELETE', `/tags/${strength.id}`)).status, 204)
   assert.deepEqual((await ann('GET', '/exercises')).body[0].tag_ids, [lower.id])
   assert.deepEqual((await ann('PATCH', url, { tag_ids: [] })).body.tag_ids, [])
+})
+
+test('one exercise and its sets', async () => {
+  const { as } = await setup()
+  const ann = await as('ann')
+  const bob = await as('bob')
+  const squat = (await ann('POST', '/exercises', { name: 'Squat', kind: 'reps' })).body
+  const plank = (await ann('POST', '/exercises', { name: 'Plank', kind: 'duration' })).body
+  await ann('POST', '/sets', { exercise_id: squat.id, reps: 5 })
+  await ann('POST', '/sets', { exercise_id: plank.id, duration_seconds: 60 })
+
+  assert.equal((await ann('GET', `/exercises/${squat.id}`)).body.set_count, 1)
+  assert.equal((await ann('GET', '/exercises/999')).status, 404)
+  assert.equal((await bob('GET', `/exercises/${squat.id}`)).status, 404)
+  const names = async (who: typeof ann, id: number) =>
+    (await who('GET', `/sets?exercise_id=${id}`)).body.sets.map((s: any) => [s.exercise, s.kind])
+  assert.deepEqual(await names(ann, squat.id), [['Squat', 'reps']])
+  assert.deepEqual(await names(bob, squat.id), [])
 })
