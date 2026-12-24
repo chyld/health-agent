@@ -1,5 +1,6 @@
 import { $, api, attempt, confirmButton, el, exercisePath, hasTags, kinds, onSubmit, tagChip, tagToggles } from './common.js'
 import { checkFiles, kindOptions, mediaTypes, tagPicker, uploadFiles } from './exercise-form.js'
+import './topbar.js'
 
 const tagColors = ['red', 'orange', 'yellow', 'green', 'teal', 'blue', 'indigo', 'purple', 'pink', 'gray']
 const filter = new Set() // ids of the tags being filtered by

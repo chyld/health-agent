@@ -1,4 +1,5 @@
 import { $, api, el } from './common.js'
+import './topbar.js'
 
 function cell(value) {
   if (value === null) return el('td', { className: 'null' }, 'NULL')

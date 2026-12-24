@@ -1,6 +1,7 @@
 import { $, api, attempt, confirmButton, el, exercisePath, kinds, mediaElement, tagChip } from './common.js'
 import { checkFiles, kindOptions, mediaTypes, tagPicker, uploadFiles } from './exercise-form.js'
 import { createHistory } from './history.js'
+import './topbar.js'
 
 let exercise
 let tags

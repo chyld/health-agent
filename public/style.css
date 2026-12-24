@@ -34,15 +34,12 @@ a { color: var(--accent); }
   padding: 0 max(1rem, (100% - 68rem) / 2); background: var(--panel); view-transition-name: topbar; }
 .topbar::after { content: ''; position: absolute; inset: auto 0 0; height: 3px;
   background: linear-gradient(90deg, var(--plate-red) 25%, var(--plate-blue) 0 50%, var(--plate-yellow) 0 75%, var(--plate-green) 0); }
-.brand { display: flex; align-items: center; gap: .6rem; margin-right: auto; color: var(--text); text-decoration: none;
+.brand { display: flex; align-items: center; gap: .6rem; color: var(--text); text-decoration: none;
   font-weight: 900; font-style: italic; letter-spacing: -.02em; white-space: nowrap; }
 .brand img { width: 1.9rem; height: 1.9rem; }
-
-.title { display: flex; align-items: center; gap: .75rem; }
-.title h1 { flex: 1; }
-#username { color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
-#logout { min-height: 2.25rem; font-size: .875rem; }
-nav { display: flex; gap: .25rem; }
+#username { min-width: 0; max-width: 12rem; margin-left: auto; white-space: nowrap; color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
+#logout { flex: none; min-height: 2.25rem; font-size: .875rem; }
+nav { display: flex; gap: .25rem; margin-left: .75rem; }
 nav a { display: flex; align-items: center; gap: .45rem; padding: .5rem .8rem; border-radius: 99px; color: var(--muted); text-decoration: none; font-weight: 600; font-size: .925rem; transition: color .15s, background .15s; }
 nav a:hover { color: var(--text); }
 nav a[aria-current] { color: var(--accent); background: color-mix(in srgb, var(--accent) 13%, transparent); }
@@ -51,10 +48,10 @@ nav a::before { content: ''; width: 1.15rem; height: 1.15rem; background: curren
 .nav-daily { --icon: url(/icons/daily.svg); }
 .nav-exercises { --icon: url(/icons/exercises.svg); }
 .nav-tables { --icon: url(/icons/tables.svg); }
-@media (max-width: 44rem) {
+@media (max-width: 52rem) {
   body { padding-bottom: calc(4.25rem + env(safe-area-inset-bottom)); }
   main { padding-top: 1.5rem; }
-  nav { position: fixed; z-index: 10; inset: auto 0 0; justify-content: space-around; gap: 0; background: var(--panel);
+  nav { margin: 0; position: fixed; z-index: 10; inset: auto 0 0; justify-content: space-around; gap: 0; background: var(--panel);
     border-top: 1px solid var(--line); padding: .35rem .5rem calc(.35rem + env(safe-area-inset-bottom)); }
   nav a { flex: 1; flex-direction: column; gap: .15rem; padding: .4rem .25rem; border-radius: 10px; font-size: .75rem; }
   nav a::before { width: 1.4rem; height: 1.4rem; }
@@ -205,7 +202,7 @@ button.tag[aria-pressed=true] { background: var(--c); color: light-dark(#fff, #1
 .card a::after { content: ''; position: absolute; inset: 0; border-radius: var(--radius); } /* the whole card is the link */
 .card a:focus-visible { outline: none; }
 .card:has(a:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
-@media (max-width: 44rem) {
+@media (max-width: 52rem) {
   .cards { grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr)); gap: .75rem; }
   .card > :not(img, .initial) { margin-inline: .8rem; }
   .card h2 { font-size: 1.1rem; }

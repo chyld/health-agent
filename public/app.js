@@ -1,5 +1,6 @@
-import { $, api, attempt, el, hasTags, kinds, mediaElement, onSubmit, tagToggles } from './common.js'
+import { $, api, el, hasTags, kinds, mediaElement, onSubmit, tagToggles } from './common.js'
 import { createHistory } from './history.js'
+import { loadUser } from './topbar.js'
 
 const inputs = {
   weight_lb: { label: 'Weight (lb)', step: 'any', required: true },
@@ -23,10 +24,9 @@ function showLogin(hasUsers) {
   $('#no-users').hidden = hasUsers
 }
 
-async function showApp(username) {
+async function showApp() {
   const [allExercises, tags] = await Promise.all([api('GET', '/exercises'), api('GET', '/tags'), history.load()])
   exercises = allExercises
-  $('#username').textContent = username
   $('#login-view').hidden = true
   $('.topbar').hidden = false
   $('#app-view').hidden = false
@@ -45,8 +45,8 @@ async function showApp(username) {
 }
 
 async function start() {
-  const { username, has_users } = await api('GET', '/session')
-  if (username) await showApp(username)
+  const { username, has_users } = await loadUser()
+  if (username) await showApp()
   else showLogin(has_users)
 }
 
@@ -141,12 +141,6 @@ onSubmit($('#login-form'), async (data) => {
   $('#login-form').reset()
   await start()
 })
-
-$('#logout').addEventListener('click', (event) =>
-  attempt(event.currentTarget, $('#history-error'), async () => {
-    await api('POST', '/logout')
-    location.replace('/')
-  }))
 
 start().catch((err) => {
   showLogin(true)

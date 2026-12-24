@@ -1,4 +1,5 @@
 import { $, api, confirmButton, el, onSubmit } from './common.js'
+import './topbar.js'
 
 const FIELDS = ['weight_lb', 'calories_in', 'calories_out']
 const form = $('#day-form')

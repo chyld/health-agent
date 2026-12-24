@@ -17,6 +17,9 @@
       <a class="nav-exercises" href="/exercises">Exercises</a>
       <a class="nav-tables" href="/tables">Tables</a>
     </nav>
+    <span id="username"></span>
+    <button id="logout">Log out</button>
+    <span class="error" id="logout-error" role="alert"></span>
   </header>
 
   <main id="login-view" hidden>
@@ -37,11 +40,7 @@
   </main>
 
   <main id="app-view" hidden>
-    <div class="title">
-      <h1>Log a set</h1>
-      <span id="username"></span>
-      <button id="logout">Log out</button>
-    </div>
+    <h1>Log a set</h1>
 
     <p id="no-exercises" hidden>No exercises to log. <a href="/exercises">Add or show one</a> to get started.</p>
 
