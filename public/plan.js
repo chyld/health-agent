@@ -1,6 +1,6 @@
 // The daily plan on the profile page. Every change is saved right away.
 
-import { $, api, attempt, el, onSubmit } from './common.js'
+import { $, api, attempt, el, onSubmit, today } from './common.js'
 
 const form = $('#plan-form')
 const list = $('#plan')
@@ -11,7 +11,7 @@ let plan = [] // exercise ids, in order
 async function save(next) {
   form.inert = true // one change at a time
   try {
-    plan = await api('PUT', '/plan', { exercise_ids: next })
+    plan = await api('PUT', '/plan', { date: today(), exercise_ids: next })
     render()
   } finally {
     form.inert = false

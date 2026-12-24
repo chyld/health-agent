@@ -110,7 +110,7 @@ const isDate = (s: string) => {
   return /^\d{4}-\d\d-\d\d$/.test(s) && !isNaN(date.getTime()) && date.toISOString().startsWith(s)
 }
 
-function checkDate(date: string) {
+export function checkDate(date: string) {
   if (!isDate(date)) throw new LogError(400, 'Use a real date, like 2026-01-31')
   // The furthest-ahead timezone is UTC+14.
   if (date > new Date(Date.now() + 14 * 3_600_000).toISOString().slice(0, 10)) throw new LogError(400, 'That date is in the future')

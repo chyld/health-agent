@@ -149,6 +149,21 @@ export const migrations: (string | ((db: DB) => void))[] = [
     position INTEGER NOT NULL
   ) STRICT;
   `,
+  // Keeps each version of a plan with the date it started, so the calendar can judge a day by the
+  // plan it had. exercise_ids is a JSON array, in order. An existing plan starts today: the 12 hours
+  // are because it may still be the day before UTC's where the user is.
+  `
+  CREATE TABLE plans (
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    from_date TEXT NOT NULL,
+    exercise_ids TEXT NOT NULL,
+    PRIMARY KEY (user_id, from_date)
+  ) STRICT;
+  INSERT INTO plans (user_id, from_date, exercise_ids)
+    SELECT user_id, date('now', '-12 hours'), json_group_array(exercise_id ORDER BY position)
+    FROM plan_exercises JOIN exercises ON exercises.id = exercise_id GROUP BY user_id;
+  DROP TABLE plan_exercises;
+  `,
 ]
 
 export function openDb(path: string): DB {

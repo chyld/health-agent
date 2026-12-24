@@ -31,3 +31,19 @@ test('old tags become one of the fixed ones, and sets are kept', () => {
   assert.equal(db.prepare('SELECT count(*) AS n FROM sets').get()!.n, 1)
   db.close()
 })
+
+test('an existing plan keeps its order', () => {
+  const path = join(dir, 'plan.db')
+  const old = new DatabaseSync(path)
+  for (const migration of migrations.slice(0, 12)) typeof migration === 'string' ? old.exec(migration) : migration(old)
+  old.exec(`
+    PRAGMA user_version = 12;
+    INSERT INTO users VALUES (1, 'ann', '', '');
+    INSERT INTO exercises (id, user_id, name, kind, public_id) VALUES (1, 1, 'A', 'reps', 'a'), (2, 1, 'B', 'reps', 'b');
+    INSERT INTO plan_exercises VALUES (1, 1), (2, 0);
+  `)
+  old.close()
+  const db = openDb(path)
+  assert.deepEqual(db.prepare('SELECT user_id, exercise_ids FROM plans').all().map((p) => ({ ...p })), [{ user_id: 1, exercise_ids: '[2,1]' }])
+  db.close()
+})

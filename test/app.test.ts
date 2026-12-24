@@ -46,7 +46,7 @@ test('login rejects bad credentials and logout ends the session', async () => {
 test('data routes need a session, and expired sessions do not count', async () => {
   const { app, db, as } = await setup()
   for (const [method, url] of [['GET', '/api/exercises'], ['POST', '/api/exercises'], ['GET', '/api/exercises/1'], ['PATCH', '/api/exercises/1'],
-    ['GET', '/api/sets'], ['POST', '/api/sets'], ['GET', '/api/calendar'], ['GET', '/api/plan'], ['PUT', '/api/plan'], ['GET', '/api/notes'], ['PUT', '/api/notes/2026-01-01'],
+    ['GET', '/api/sets'], ['POST', '/api/sets'], ['GET', '/api/calendar'], ['GET', '/api/plan'], ['GET', '/api/plans'], ['PUT', '/api/plan'], ['GET', '/api/notes'], ['PUT', '/api/notes/2026-01-01'],
     ['POST', '/api/exercises/1/media'],
     ['GET', '/api/days'], ['PATCH', '/api/days/2026-01-01'],
     ['GET', '/api/agents'], ['POST', '/api/agents'], ['DELETE', '/api/agents/1'],
@@ -231,14 +231,22 @@ test('plan: ordered, replaced as a whole, and private', async () => {
   const [a, b, c] = [await make(ann, 'A'), await make(ann, 'B'), await make(ann, 'C')]
   const bobs = await make(bob, 'A')
   assert.deepEqual((await ann('GET', '/plan')).body, [])
-  await bob('PUT', '/plan', { exercise_ids: [bobs] })
-  assert.deepEqual((await ann('PUT', '/plan', { exercise_ids: [c, a] })).body, [c, a])
-  assert.deepEqual((await ann('PUT', '/plan', { exercise_ids: [b, c, a] })).body, [b, c, a])
-  assert.equal((await ann('PUT', '/plan', { exercise_ids: [a, bobs] })).status, 400)
-  assert.equal((await ann('PUT', '/plan', { exercise_ids: [a, a] })).status, 400)
+  await bob('PUT', '/plan', { date: '2026-01-05', exercise_ids: [bobs] })
+  assert.deepEqual((await ann('PUT', '/plan', { date: '2026-01-05', exercise_ids: [c, a] })).body, [c, a])
+  assert.deepEqual((await ann('PUT', '/plan', { date: '2026-01-05', exercise_ids: [b, c, a] })).body, [b, c, a])
+  assert.equal((await ann('PUT', '/plan', { date: '2026-01-05', exercise_ids: [a, bobs] })).status, 400)
+  assert.equal((await ann('PUT', '/plan', { date: '2026-01-05', exercise_ids: [a, a] })).status, 400)
   assert.deepEqual((await ann('GET', '/plan')).body, [b, c, a], 'a refused change leaves the plan alone')
-  assert.deepEqual((await ann('PUT', '/plan', { exercise_ids: [] })).body, [])
+  assert.deepEqual((await ann('PUT', '/plan', { date: '2026-01-05', exercise_ids: [] })).body, [])
   assert.deepEqual((await bob('GET', '/plan')).body, [bobs])
+
+  // A change applies from its date, and earlier days keep the plan they had.
+  await ann('PUT', '/plan', { date: '2026-01-07', exercise_ids: [a, b] })
+  await ann('PUT', '/plan', { date: '2026-01-08', exercise_ids: [a] })
+  await ann('PUT', '/plan', { date: '2026-01-07', exercise_ids: [c] })
+  assert.deepEqual((await ann('GET', '/plans')).body, [{ from_date: '2026-01-07', exercise_ids: [c] }, { from_date: '2026-01-05', exercise_ids: [] }])
+  assert.deepEqual((await ann('GET', '/plan')).body, [c])
+  assert.equal((await ann('PUT', '/plan', { date: '2999-01-01', exercise_ids: [] })).status, 400)
 })
 
 test('exercises have a description', async () => {

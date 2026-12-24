@@ -1,20 +1,27 @@
-// The exercises a user plans to do every day, in order. The log page shows which are done today.
+// The exercises a user plans to do every day, in order. The log page shows which are done today,
+// and the calendar marks the days when all of them were.
 import { transaction, type DB } from './db.ts'
-import { LogError } from './log.ts'
+import { checkDate, LogError } from './log.ts'
 
-/** Ids of the planned exercises. Includes hidden ones, which come back if they're shown again. */
-export const getPlan = (db: DB, userId: number) => db.prepare(`
-  SELECT exercise_id FROM plan_exercises JOIN exercises ON exercises.id = exercise_id WHERE user_id = ? ORDER BY position
-`).all(userId).map((row) => row.exercise_id as number)
+/** exercise_ids includes hidden exercises, which come back if they're shown again. */
+export type Plan = { from_date: string; exercise_ids: number[] }
 
-/** Replaces the whole plan. */
-export function savePlan(db: DB, userId: number, exerciseIds: number[]): number[] {
+/** Every version of the plan, newest first. Each applies from its date until the next one's. */
+export const listPlans = (db: DB, userId: number): Plan[] => db.prepare(`
+  SELECT from_date, exercise_ids FROM plans WHERE user_id = ? ORDER BY from_date DESC
+`).all(userId).map((row) => ({ from_date: row.from_date as string, exercise_ids: JSON.parse(row.exercise_ids as string) }))
+
+export const getPlan = (db: DB, userId: number): number[] => listPlans(db, userId)[0]?.exercise_ids ?? []
+
+/** Replaces the plan from this date on, which is today where the user is. Earlier days keep the plan they had. */
+export function savePlan(db: DB, userId: number, date: string, exerciseIds: number[]): number[] {
+  checkDate(date)
+  const find = db.prepare('SELECT 1 FROM exercises WHERE id = ? AND user_id = ?')
+  if (!exerciseIds.every((id) => find.get(id, userId))) throw new LogError(400, 'One of those exercises no longer exists')
   transaction(db, () => {
-    db.prepare('DELETE FROM plan_exercises WHERE exercise_id IN (SELECT id FROM exercises WHERE user_id = ?)').run(userId)
-    const insert = db.prepare('INSERT INTO plan_exercises (exercise_id, position) SELECT id, ? FROM exercises WHERE id = ? AND user_id = ?')
-    for (const [position, id] of exerciseIds.entries()) {
-      if (!insert.run(position, id, userId).changes) throw new LogError(400, 'One of those exercises no longer exists')
-    }
+    // There can be a later one if the user has just flown west. It would hide this one.
+    db.prepare('DELETE FROM plans WHERE user_id = ? AND from_date >= ?').run(userId, date)
+    db.prepare('INSERT INTO plans (user_id, from_date, exercise_ids) VALUES (?, ?, ?)').run(userId, date, JSON.stringify(exerciseIds))
   })
   return exerciseIds
 }
