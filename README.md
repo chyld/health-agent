@@ -65,6 +65,14 @@ entries, so only use it over HTTPS. Changing a password doesn't affect agents.
 The SQLite database and the uploaded photos and videos (in `media/`) are in the
 `exercise-tracker_data` volume. They survive restarts and rebuilds, but `docker compose down -v` deletes them.
 
+### Starting over
+
+This deletes every user, their entries and their files, and can't be undone:
+
+    docker compose down -v
+    ./start
+    docker compose exec app user add yourname
+
 ## Development
 
 Node 26 runs the TypeScript directly, so there is no build step. With Docker alone:

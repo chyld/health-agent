@@ -182,7 +182,7 @@ test('history is paged, newest first', async () => {
   const { db, as } = await setup()
   const ann = await as('ann')
   const { id } = (await ann('POST', '/exercises', { name: 'Squat', kind: 'reps' })).body
-  const insert = db.prepare("INSERT INTO sets (exercise_id, performed_at, reps, weight_lb) VALUES (?, '2026-01-01', ?, 0)")
+  const insert = db.prepare("INSERT INTO sets (exercise_id, performed_at, created_at, reps, weight_lb) VALUES (?, '2026-01-01', '2026-01-01', ?, 0)")
   for (let i = 1; i <= 201; i++) insert.run(id, i)
   const first = (await ann('GET', '/sets')).body
   assert.equal(first.sets.length, 200)

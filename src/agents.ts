@@ -9,7 +9,7 @@ export const agentNameRule = 'Agent names can use letters, numbers, dots, dashes
 
 const hashToken = (token: string) => createHash('sha256').update(token).digest('hex')
 
-export type AgentInfo = { id: number; name: string; created_at: string; last_used_at: string | null; token: string | null }
+export type AgentInfo = { id: number; name: string; created_at: string; last_used_at: string | null; token: string }
 
 export const listAgents = (db: DB, userId: number) =>
   db.prepare('SELECT id, name, created_at, last_used_at, token FROM agents WHERE user_id = ? ORDER BY id').all(userId) as AgentInfo[]

@@ -26,7 +26,7 @@ db.exec(`
   INSERT INTO exercises (id, public_id, user_id, name, kind, tag, hidden_at) VALUES (10, 'x', 3, 'Run', 'reps', 'Cardio', NULL),
     (11, 'y', 3, 'Row', 'reps', 'Cardio', NULL), (12, 'z', 3, 'Gone', 'reps', NULL, '2026-11-01T12:00:00.000Z');
   INSERT INTO plans VALUES (3, '2026-11-02', '[11,10,12]'), (3, '2026-11-04', '[10]');
-  INSERT INTO notes (user_id, date, text) VALUES (3, '2026-11-05', 'Rest');
+  INSERT INTO notes VALUES (3, '2026-11-05', 'Rest', '[null]');
   INSERT INTO sets (exercise_id, reps, performed_at, created_at) VALUES
     (10, 1, '2026-11-01T15:00:00.000Z', '2026-11-01T15:00:00.000Z'), (11, 1, '2026-11-02T15:00:00.000Z', '2026-11-02T15:00:00.000Z'),
     (10, 1, '2026-11-02T16:00:00.000Z', '2026-11-02T16:00:00.000Z'), (10, 1, '2026-11-03T03:00:00.000Z', '2026-11-03T03:00:00.000Z'),
@@ -132,7 +132,7 @@ test('remembers who added to a day', async () => {
 
 test('adds to notes without replacing them', async () => {
   const { call } = await connect(grok)
-  db.exec("INSERT INTO notes (user_id, date, text) VALUES (1, '2026-12-01', 'Slept badly'), (2, '2026-12-01', 'Private')")
+  db.exec("INSERT INTO notes VALUES (1, '2026-12-01', 'Slept badly', '[null]'), (2, '2026-12-01', 'Private', '[null]')")
   const both = { date: '2026-12-01', text: 'Slept badly\nKnee sore' }
   assert.deepEqual((await call('log_note', { date: '2026-12-01', text: ' Knee sore ' })).ok.saved, both)
   assert.deepEqual((await call('log_note', { date: '2026-12-01', text: 'Knee sore' })).ok.saved, both, 'a retry adds nothing')

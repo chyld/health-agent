@@ -18,14 +18,11 @@ function agentRow(agent) {
     agents = agents.filter((a) => a !== agent)
     render()
   })
-  const fields = agent.token
-    ? [copyField('Server URL', `${location.origin}/mcp`), copyField('Token', agent.token),
-      copyField('Authorization header', `Bearer ${agent.token}`)]
-    : [el('p', { className: 'hint' }, "This token was created before tokens were kept, so it can't be shown. It still works. To get one you can see, remove this agent and create it again.")]
   return el('li', {},
     el('div', { className: 'agent' }, el('span', { className: 'name' }, el('h2', {}, agent.name),
       el('small', {}, `Created ${formatDate(agent.created_at)}, ${used}`)), remove),
-    ...fields)
+    copyField('Server URL', `${location.origin}/mcp`), copyField('Token', agent.token),
+    copyField('Authorization header', `Bearer ${agent.token}`))
 }
 
 function copyField(label, value) {

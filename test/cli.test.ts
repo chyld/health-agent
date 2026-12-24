@@ -43,7 +43,7 @@ test('manages users', async () => {
   assert.equal(user(['rename', 'ann', 'anna']).code, 0)
   assert.ok(await login(db, 'anna', 'password2'))
 
-  db.exec("INSERT INTO exercises (user_id, name, kind) SELECT id, 'Squat', 'reps' FROM users")
+  db.exec("INSERT INTO exercises (public_id, user_id, name, kind) SELECT 'a', id, 'Squat', 'reps' FROM users")
   db.exec("INSERT INTO media (exercise_id, type, file, size_bytes, created_at) SELECT id, 'image/png', 'a.png', 1, '' FROM exercises")
   const file = join(mediaDirFor(DB_PATH), 'a.png')
   writeFileSync(file, 'x')
