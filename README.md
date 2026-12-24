@@ -2,7 +2,7 @@
 
 A small web app for logging sets, body weight and calories. One container: Node, Fastify and SQLite.
 
-    docker compose up -d --build
+    ./start
     docker compose exec app user add yourname
 
 Then open http://localhost:8080. It's only reachable from this machine.
@@ -13,9 +13,10 @@ Then open http://localhost:8080. It's only reachable from this machine.
 `proxy`. The app publishes no ports, and the proxy reaches it at `health-agent:8080`.
 
     git clone https://github.com/chyld/health-agent.git && cd health-agent
-    echo COMPOSE_FILE=compose.yaml:compose.prod.yaml > .env
-    docker compose up -d --build
+    ./start
     docker compose exec app user add yourname
+
+`start` turns on `compose.prod.yaml` if it finds the `proxy` network, by adding `COMPOSE_FILE` to `.env`.
 
 In the Caddyfile:
 
@@ -24,7 +25,7 @@ In the Caddyfile:
             reverse_proxy health-agent:8080
     }
 
-To update: `git pull && docker compose up -d --build`
+To update: `git pull && ./start`
 
 ## Users
 

@@ -1,0 +1,24 @@
+#!/bin/sh
+# Builds and starts the app, or updates it after a git pull. Safe to run again.
+set -eu
+cd "$(dirname "$0")"
+
+# On a server with a reverse proxy, also use the server config. Saved in .env so that
+# every other docker compose command uses it too.
+if ! grep -qs '^COMPOSE_FILE=' .env && docker network inspect proxy >/dev/null 2>&1; then
+  umask 077
+  # The blank line is in case .env doesn't end with one.
+  printf '\nCOMPOSE_FILE=compose.yaml:compose.prod.yaml\n' >> .env
+  echo 'Found the "proxy" network, so using compose.prod.yaml (saved in .env)'
+fi
+
+if ! docker compose up -d --build --wait; then
+  docker compose logs --tail 30 app
+  echo 'The app did not start. Its latest log is above.' >&2
+  exit 1
+fi
+
+echo
+docker compose exec -T app user list
+echo
+echo 'Running. To add a user: docker compose exec app user add <username>'
