@@ -11,13 +11,13 @@ function showDetails() {
   window.history.replaceState(null, '', exercisePath(exercise.name, exercise.public_id))
   $('#name').textContent = exercise.name
   const count = `${exercise.set_count} ${exercise.set_count === 1 ? 'set' : 'sets'} logged`
-  $('#summary').textContent = `${kinds[exercise.kind].label}, ${count}${exercise.archived_at ? ', archived' : ''}`
+  $('#summary').textContent = `${kinds[exercise.kind].label}, ${count}${exercise.hidden_at ? ', hidden' : ''}`
   $('#tags').replaceChildren(...tags.filter((t) => exercise.tag_ids.includes(t.id)).map(tagChip))
   $('#description').textContent = exercise.description
   $('#media').replaceChildren(...exercise.media.map((m, i) => mediaElement(exercise, m, i)))
   $('#log').href = `/?exercise=${exercise.public_id}`
-  $('#log').hidden = Boolean(exercise.archived_at)
-  $('#archive').textContent = exercise.archived_at ? 'Restore' : 'Archive'
+  $('#log').hidden = Boolean(exercise.hidden_at)
+  $('#hide').textContent = exercise.hidden_at ? 'Show' : 'Hide'
   $('#editor').hidden = true
   $('#editor').replaceChildren()
   $('#view').hidden = false
@@ -75,8 +75,8 @@ function editableMedia(media, index, errorBox) {
 }
 
 $('#edit').addEventListener('click', edit)
-$('#archive').addEventListener('click', (event) => attempt(event.currentTarget, $('#page-error'), async () => {
-  Object.assign(exercise, await api('PATCH', `/exercises/${exercise.id}`, { archived: !exercise.archived_at }))
+$('#hide').addEventListener('click', (event) => attempt(event.currentTarget, $('#page-error'), async () => {
+  Object.assign(exercise, await api('PATCH', `/exercises/${exercise.id}`, { hidden: !exercise.hidden_at }))
   showDetails()
 }))
 

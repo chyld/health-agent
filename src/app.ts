@@ -18,7 +18,7 @@ type Kind = 'weight_reps' | 'reps' | 'duration' | 'distance_duration'
 type Media = { id: number; type: string }
 type Exercise = {
   id: number; public_id: string; name: string; description: string; kind: Kind
-  archived_at: string | null; set_count: number; media: Media[]; tag_ids: number[]
+  hidden_at: string | null; set_count: number; media: Media[]; tag_ids: number[]
 }
 type DayFields = { weight_lb?: number | null; calories_in?: number | null; calories_out?: number | null }
 type SetFields = { reps?: number; weight_lb?: number; duration_seconds?: number; distance_miles?: number }
@@ -47,7 +47,7 @@ const isDate = (s: string) => {
 const tidy = (s: string) => s.trim().replace(/\s+/g, ' ')
 
 const EXERCISE = `
-  SELECT id, public_id, name, description, kind, archived_at,
+  SELECT id, public_id, name, description, kind, hidden_at,
     (SELECT count(*) FROM sets WHERE exercise_id = exercises.id) AS set_count,
     (SELECT json_group_array(json_object('id', media.id, 'type', type) ORDER BY media.id)
       FROM media WHERE exercise_id = exercises.id) AS media,
@@ -68,7 +68,7 @@ class UnknownTagError extends Error {}
 function exerciseError(err: unknown, reply: FastifyReply) {
   if (err instanceof UnknownTagError) return reply.code(400).send({ message: 'One of those tags no longer exists' })
   if (isUniqueViolation(err)) {
-    return reply.code(409).send({ message: 'You already have an exercise with that name (it may be archived)' })
+    return reply.code(409).send({ message: 'You already have an exercise with that name (it may be hidden)' })
   }
   throw err
 }
@@ -176,9 +176,9 @@ export async function buildApp(db: DB, options: { mediaDir: string; logger?: boo
 
     api.patch<{
       Params: { id: string }
-      Body: { name?: string; description?: string; kind?: Kind; archived?: boolean; tag_ids?: number[] }
+      Body: { name?: string; description?: string; kind?: Kind; hidden?: boolean; tag_ids?: number[] }
     }>(
-      '/exercises/:id', body([], { name, description, kind, tag_ids, archived: { type: 'boolean' } }),
+      '/exercises/:id', body([], { name, description, kind, tag_ids, hidden: { type: 'boolean' } }),
       async (req, reply) => {
         const exercise = findExercise(req.user.id, Number(req.params.id))
         if (!exercise) return reply.code(404).send({ message: 'Exercise not found' })
@@ -186,16 +186,16 @@ export async function buildApp(db: DB, options: { mediaDir: string; logger?: boo
           name: req.body.name === undefined ? exercise.name : tidy(req.body.name),
           description: req.body.description?.trim() ?? exercise.description,
           kind: req.body.kind ?? exercise.kind,
-          archived_at: req.body.archived === undefined ? exercise.archived_at
-            : req.body.archived ? exercise.archived_at ?? new Date().toISOString() : null,
+          hidden_at: req.body.hidden === undefined ? exercise.hidden_at
+            : req.body.hidden ? exercise.hidden_at ?? new Date().toISOString() : null,
         }
         if (next.kind !== exercise.kind && exercise.set_count > 0) {
           return reply.code(409).send({ message: "Can't change the type once sets are logged" })
         }
         try {
           transaction(db, () => {
-            db.prepare('UPDATE exercises SET name = ?, description = ?, kind = ?, archived_at = ? WHERE id = ?')
-              .run(next.name, next.description, next.kind, next.archived_at, exercise.id)
+            db.prepare('UPDATE exercises SET name = ?, description = ?, kind = ?, hidden_at = ? WHERE id = ?')
+              .run(next.name, next.description, next.kind, next.hidden_at, exercise.id)
             if (req.body.tag_ids) setTags(req.user.id, exercise.id, req.body.tag_ids)
           })
         } catch (err) {
@@ -367,7 +367,7 @@ export async function buildApp(db: DB, options: { mediaDir: string; logger?: boo
       const { exercise_id, ...fields } = req.body
       const exercise = findExercise(req.user.id, exercise_id)
       if (!exercise) return reply.code(404).send({ message: 'Exercise not found' })
-      if (exercise.archived_at) return reply.code(409).send({ message: 'That exercise is archived' })
+      if (exercise.hidden_at) return reply.code(409).send({ message: 'That exercise is hidden' })
 
       const { required, optional } = fieldsFor[exercise.kind]
       const missing = required.filter((f) => fields[f] === undefined)

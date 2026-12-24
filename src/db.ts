@@ -94,6 +94,7 @@ const migrations: (string | ((db: DB) => void))[] = [
     for (const { id } of db.prepare('SELECT id FROM exercises').all()) update.run(newPublicId(), id)
     db.exec('CREATE UNIQUE INDEX exercises_public_id ON exercises(public_id)')
   },
+  'ALTER TABLE exercises RENAME COLUMN archived_at TO hidden_at',
 ]
 
 export function openDb(path: string): DB {

@@ -29,12 +29,12 @@ async function showApp(username) {
   $('#login-view').hidden = true
   $('#app-view').hidden = false
   // Only offer tags that would find something to log.
-  const useful = tags.filter((t) => exercises.some((e) => !e.archived_at && e.tag_ids.includes(t.id)))
+  const useful = tags.filter((t) => exercises.some((e) => !e.hidden_at && e.tag_ids.includes(t.id)))
   $('#tag-filter').replaceChildren(...tagToggles(useful, filter, renderPicker))
   renderPicker()
   // Links from an exercise's page look like /?exercise=k7m2x9qf4t
   const wanted = new URLSearchParams(location.search).get('exercise')
-  const linked = exercises.find((e) => e.public_id === wanted && !e.archived_at)
+  const linked = exercises.find((e) => e.public_id === wanted && !e.hidden_at)
   if (linked) {
     exerciseSelect.value = linked.id
     renderFields()
@@ -54,7 +54,7 @@ const setForm = $('#set-form')
 const exerciseSelect = setForm.elements.exercise_id
 
 function renderPicker() {
-  const active = exercises.filter((e) => !e.archived_at)
+  const active = exercises.filter((e) => !e.hidden_at)
   const matching = active.filter((e) => hasTags(e, filter))
   const previous = exerciseSelect.value
   exerciseSelect.replaceChildren(...matching.map((e) => new Option(e.name, e.id)))

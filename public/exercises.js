@@ -11,14 +11,14 @@ const tags = []
 function render() {
   exercises.sort((a, b) => a.name.localeCompare(b.name))
   const shown = exercises.filter((e) => hasTags(e, filter))
-  const active = shown.filter((e) => !e.archived_at)
-  const archived = shown.filter((e) => e.archived_at)
+  const active = shown.filter((e) => !e.hidden_at)
+  const hidden = shown.filter((e) => e.hidden_at)
   $('#active').replaceChildren(...active.map(card))
-  $('#archived').replaceChildren(...archived.map(card))
+  $('#hidden').replaceChildren(...hidden.map(card))
   $('#empty').hidden = active.length > 0
   $('#empty').textContent = filter.size ? 'No exercises have all of these tags.' : 'No exercises to show yet.'
-  $('#archived-section').hidden = !archived.length
-  $('#archived-section summary').textContent = `Archived (${archived.length})`
+  $('#hidden-section').hidden = !hidden.length
+  $('#hidden-section summary').textContent = `Hidden (${hidden.length})`
 }
 
 function card(exercise) {

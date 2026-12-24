@@ -71,7 +71,7 @@ test('cross-site writes are blocked', async () => {
   assert.equal(res.statusCode, 403)
 })
 
-test('exercises: unique names, rename, archive, type locked once used', async () => {
+test('exercises: unique names, rename, hide, type locked once used', async () => {
   const { as } = await setup()
   const ann = await as('ann')
   const bench = (await ann('POST', '/exercises', { name: '  Bench   Press ', kind: 'weight_reps' })).body
@@ -91,10 +91,10 @@ test('exercises: unique names, rename, archive, type locked once used', async ()
   assert.equal(sets[0].exercise, 'Flat Bench')
   assert.equal(sets[0].weight_lb, 137.5)
 
-  await ann('PATCH', url, { archived: true })
+  await ann('PATCH', url, { hidden: true })
   assert.equal((await ann('POST', '/sets', { exercise_id: bench.id, weight_lb: 1, reps: 1 })).status, 409)
   assert.equal((await ann('GET', '/sets')).body.sets.length, 1)
-  await ann('PATCH', url, { archived: false })
+  await ann('PATCH', url, { hidden: false })
   assert.equal((await ann('POST', '/sets', { exercise_id: bench.id, weight_lb: 1, reps: 1 })).status, 201)
 })
 
