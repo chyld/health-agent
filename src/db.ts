@@ -1,9 +1,10 @@
 import { DatabaseSync } from 'node:sqlite'
+import { newPublicId } from './public-id.ts'
 
 export type DB = DatabaseSync
 
 // Append only: each entry runs once, tracked by PRAGMA user_version.
-const migrations = [
+const migrations: (string | ((db: DB) => void))[] = [
   `
   CREATE TABLE users (
     id INTEGER PRIMARY KEY,
@@ -86,6 +87,13 @@ const migrations = [
     ('cardio', 'green'), ('yoga', 'teal'), ('stretch', 'pink'))
   INSERT INTO tags (user_id, name, color) SELECT users.id, starter.name, starter.color FROM users, starter;
   `,
+  // The ID used in page addresses. Everything internal still uses the integer id.
+  (db) => {
+    db.exec("ALTER TABLE exercises ADD COLUMN public_id TEXT NOT NULL DEFAULT ''")
+    const update = db.prepare('UPDATE exercises SET public_id = ? WHERE id = ?')
+    for (const { id } of db.prepare('SELECT id FROM exercises').all()) update.run(newPublicId(), id)
+    db.exec('CREATE UNIQUE INDEX exercises_public_id ON exercises(public_id)')
+  },
 ]
 
 export function openDb(path: string): DB {
@@ -94,7 +102,10 @@ export function openDb(path: string): DB {
   db.exec('PRAGMA busy_timeout = 5000; PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;')
   transaction(db, () => {
     const { user_version } = db.prepare('PRAGMA user_version').get() as { user_version: number }
-    for (const sql of migrations.slice(user_version)) db.exec(sql)
+    for (const migration of migrations.slice(user_version)) {
+      if (typeof migration === 'string') db.exec(migration)
+      else migration(db)
+    }
     db.exec(`PRAGMA user_version = ${migrations.length}`)
   })
   return db

@@ -1,4 +1,4 @@
-import { $, api, attempt, confirmButton, el, hasTags, kinds, onSubmit, tagChip, tagToggles } from './common.js'
+import { $, api, attempt, confirmButton, el, exercisePath, hasTags, kinds, onSubmit, tagChip, tagToggles } from './common.js'
 import { checkFiles, kindOptions, mediaTypes, tagPicker, uploadFiles } from './exercise-form.js'
 
 const tagColors = ['red', 'orange', 'yellow', 'green', 'teal', 'blue', 'indigo', 'purple', 'pink', 'gray']
@@ -27,7 +27,7 @@ function card(exercise) {
   return el('li', { className: 'card' },
     ...(photo ? [el('img', { src: `/api/media/${photo.id}`, alt: '', loading: 'lazy' })] : []),
     el('div', {},
-      el('h2', {}, el('a', { href: `/exercises/${exercise.id}` }, exercise.name)),
+      el('h2', {}, el('a', { href: exercisePath(exercise.name, exercise.public_id) }, exercise.name)),
       el('small', {}, `${kinds[exercise.kind].label}, ${count}`)),
     el('div', { className: 'tags' }, ...tags.filter((t) => exercise.tag_ids.includes(t.id)).map(tagChip)))
 }

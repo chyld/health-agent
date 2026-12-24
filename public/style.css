@@ -104,7 +104,7 @@ button.tag[aria-pressed=true] { background: var(--c); color: light-dark(#fff, #1
 .card:hover { border-color: var(--accent); }
 #archived { margin-top: .75rem; }
 
-/* /exercises/<id> */
+/* An exercise's own page */
 #details, #view { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
 #view p { margin: 0; }
 #summary { color: var(--muted); }

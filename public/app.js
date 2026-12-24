@@ -32,10 +32,11 @@ async function showApp(username) {
   const useful = tags.filter((t) => exercises.some((e) => !e.archived_at && e.tag_ids.includes(t.id)))
   $('#tag-filter').replaceChildren(...tagToggles(useful, filter, renderPicker))
   renderPicker()
-  // Links from an exercise's page look like /?exercise=3
+  // Links from an exercise's page look like /?exercise=k7m2x9qf4t
   const wanted = new URLSearchParams(location.search).get('exercise')
-  if (wanted && exercises.some((e) => String(e.id) === wanted && !e.archived_at)) {
-    exerciseSelect.value = wanted
+  const linked = exercises.find((e) => e.public_id === wanted && !e.archived_at)
+  if (linked) {
+    exerciseSelect.value = linked.id
     renderFields()
     renderHowTo()
   }

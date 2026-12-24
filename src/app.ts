@@ -7,6 +7,7 @@ import type { Readable } from 'node:stream'
 import { login, logout, SESSION_DAYS, sessionUser, type User } from './auth.ts'
 import { isUniqueViolation, transaction, type DB } from './db.ts'
 import { MAX_MEDIA_BYTES, mediaTypes, removeMedia, saveMedia, TooLargeError } from './media.ts'
+import { newPublicId, publicIdFrom } from './public-id.ts'
 import { nextColor, tagColors, type TagColor } from './tags.ts'
 
 declare module 'fastify' {
@@ -16,7 +17,7 @@ declare module 'fastify' {
 type Kind = 'weight_reps' | 'reps' | 'duration' | 'distance_duration'
 type Media = { id: number; type: string }
 type Exercise = {
-  id: number; name: string; description: string; kind: Kind
+  id: number; public_id: string; name: string; description: string; kind: Kind
   archived_at: string | null; set_count: number; media: Media[]; tag_ids: number[]
 }
 type DayFields = { weight_lb?: number | null; calories_in?: number | null; calories_out?: number | null }
@@ -46,14 +47,14 @@ const isDate = (s: string) => {
 const tidy = (s: string) => s.trim().replace(/\s+/g, ' ')
 
 const EXERCISE = `
-  SELECT id, name, description, kind, archived_at,
+  SELECT id, public_id, name, description, kind, archived_at,
     (SELECT count(*) FROM sets WHERE exercise_id = exercises.id) AS set_count,
     (SELECT json_group_array(json_object('id', media.id, 'type', type) ORDER BY media.id)
       FROM media WHERE exercise_id = exercises.id) AS media,
     (SELECT json_group_array(tag_id ORDER BY tag_id) FROM exercise_tags WHERE exercise_id = exercises.id) AS tag_ids
   FROM exercises WHERE user_id = ?`
 const SET = `
-  SELECT sets.id, exercise_id, exercises.name AS exercise, kind, performed_at,
+  SELECT sets.id, exercise_id, exercises.name AS exercise, public_id AS exercise_public_id, kind, performed_at,
     reps, weight_lb, duration_seconds, distance_miles
   FROM sets JOIN exercises ON exercises.id = exercise_id WHERE user_id = ?`
 
@@ -95,7 +96,7 @@ export async function buildApp(db: DB, options: { mediaDir: string; logger?: boo
 
   app.get('/daily', (_req, reply) => reply.sendFile('daily.html'))
   app.get('/exercises', (_req, reply) => reply.sendFile('exercises.html'))
-  app.get('/exercises/:id(^\\d+$)', (_req, reply) => reply.sendFile('exercise.html'))
+  app.get('/exercises/:ref', (_req, reply) => reply.sendFile('exercise.html'))
   app.get('/tables', (_req, reply) => reply.sendFile('tables.html'))
 
   app.get('/api/session', async (req) => ({
@@ -150,16 +151,20 @@ export async function buildApp(db: DB, options: { mediaDir: string; logger?: boo
     api.get('/exercises', async (req) =>
       db.prepare(`${EXERCISE} ORDER BY name`).all(req.user.id).map(toExercise))
 
-    api.get<{ Params: { id: string } }>('/exercises/:id', async (req, reply) =>
-      findExercise(req.user.id, Number(req.params.id)) ?? reply.code(404).send({ message: 'Exercise not found' }))
+    // Looked up by the end of its page address, such as goblet-squat-k7m2x9qf4t.
+    api.get<{ Params: { ref: string } }>('/exercises/:ref', async (req, reply) => {
+      const row = db.prepare(`${EXERCISE} AND public_id = ?`).get(req.user.id, publicIdFrom(req.params.ref))
+      return row ? toExercise(row) : reply.code(404).send({ message: 'Exercise not found' })
+    })
 
     api.post<{ Body: { name: string; description?: string; kind: Kind; tag_ids?: number[] } }>('/exercises',
       body(['name', 'kind'], { name, description, kind, tag_ids }),
       async (req, reply) => {
         try {
           const id = transaction(db, () => {
-            const { lastInsertRowid } = db.prepare('INSERT INTO exercises (user_id, name, description, kind) VALUES (?, ?, ?, ?)')
-              .run(req.user.id, tidy(req.body.name), req.body.description?.trim() ?? '', req.body.kind)
+            const { lastInsertRowid } = db.prepare(`
+              INSERT INTO exercises (public_id, user_id, name, description, kind) VALUES (?, ?, ?, ?, ?)
+            `).run(newPublicId(), req.user.id, tidy(req.body.name), req.body.description?.trim() ?? '', req.body.kind)
             setTags(req.user.id, lastInsertRowid, req.body.tag_ids ?? [])
             return Number(lastInsertRowid)
           })

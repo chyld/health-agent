@@ -1,7 +1,7 @@
 // Logged sets grouped by day. Used by the log page and each exercise's page, which
 // both have #history, #older and #history-error.
 
-import { $, api, attempt, confirmButton, el } from './common.js'
+import { $, api, attempt, confirmButton, el, exercisePath } from './common.js'
 
 function formatDuration(total) {
   const h = Math.floor(total / 3600)
@@ -66,7 +66,7 @@ export function createHistory({ exerciseId, onDelete = () => {} } = {}) {
     })
     const time = date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
     const label = exerciseId ? [time]
-      : [el('a', { href: `/exercises/${set.exercise_id}` }, set.exercise), el('small', {}, time)]
+      : [el('a', { href: exercisePath(set.exercise, set.exercise_public_id) }, set.exercise), el('small', {}, time)]
     return el('li', {}, el('span', { className: 'name' }, ...label),
       el('span', { className: 'value' }, describe(set)), remove)
   }

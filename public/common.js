@@ -93,6 +93,12 @@ export function tagToggles(tags, selected, onChange = () => {}) {
 
 export const hasTags = (exercise, selected) => [...selected].every((id) => exercise.tag_ids.includes(id))
 
+/** An exercise's page, like /exercises/goblet-squat-k7m2x9qf4t. Only the last part identifies it. */
+export function exercisePath(name, publicId) {
+  const slug = name.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+  return `/exercises/${slug ? `${slug}-` : ''}${publicId}`
+}
+
 export function mediaElement(exercise, media, index) {
   const src = `/api/media/${media.id}`
   const label = `${exercise.name}, ${media.type.startsWith('video/') ? 'video' : 'photo'} ${index + 1}`

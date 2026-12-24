@@ -1,20 +1,21 @@
-import { $, api, attempt, confirmButton, el, kinds, mediaElement, tagChip } from './common.js'
+import { $, api, attempt, confirmButton, el, exercisePath, kinds, mediaElement, tagChip } from './common.js'
 import { checkFiles, kindOptions, mediaTypes, tagPicker, uploadFiles } from './exercise-form.js'
 import { createHistory } from './history.js'
 
-const id = Number(location.pathname.split('/').at(-1))
 let exercise
 let tags
 
 function showDetails() {
   document.title = exercise.name
+  // Keep the name in the address right after a rename, or when following an old link.
+  window.history.replaceState(null, '', exercisePath(exercise.name, exercise.public_id))
   $('#name').textContent = exercise.name
   const count = `${exercise.set_count} ${exercise.set_count === 1 ? 'set' : 'sets'} logged`
   $('#summary').textContent = `${kinds[exercise.kind].label}, ${count}${exercise.archived_at ? ', archived' : ''}`
   $('#tags').replaceChildren(...tags.filter((t) => exercise.tag_ids.includes(t.id)).map(tagChip))
   $('#description').textContent = exercise.description
   $('#media').replaceChildren(...exercise.media.map((m, i) => mediaElement(exercise, m, i)))
-  $('#log').href = `/?exercise=${id}`
+  $('#log').href = `/?exercise=${exercise.public_id}`
   $('#log').hidden = Boolean(exercise.archived_at)
   $('#archive').textContent = exercise.archived_at ? 'Restore' : 'Archive'
   $('#editor').hidden = true
@@ -49,7 +50,7 @@ function edit() {
     attempt(save, errorBox, async () => {
       const chosen = checkFiles(files)
       const changes = { ...Object.fromEntries(new FormData(form)), tag_ids: [...selected] }
-      Object.assign(exercise, await api('PATCH', `/exercises/${id}`, changes))
+      Object.assign(exercise, await api('PATCH', `/exercises/${exercise.id}`, changes))
       $('#page-error').textContent = ''
       await uploadFiles(exercise, chosen, save).catch((err) => { $('#page-error').textContent = err.message })
       showDetails()
@@ -75,19 +76,20 @@ function editableMedia(media, index, errorBox) {
 
 $('#edit').addEventListener('click', edit)
 $('#archive').addEventListener('click', (event) => attempt(event.currentTarget, $('#page-error'), async () => {
-  Object.assign(exercise, await api('PATCH', `/exercises/${id}`, { archived: !exercise.archived_at }))
+  Object.assign(exercise, await api('PATCH', `/exercises/${exercise.id}`, { archived: !exercise.archived_at }))
   showDetails()
 }))
 
 try {
+  const ref = location.pathname.split('/').at(-1)
+  ;[exercise, tags] = await Promise.all([api('GET', `/exercises/${ref}`), api('GET', '/tags')])
   const history = createHistory({
-    exerciseId: id,
+    exerciseId: exercise.id,
     onDelete() {
       exercise.set_count--
       if (!$('#view').hidden) showDetails()
     },
   })
-  ;[exercise, tags] = await Promise.all([api('GET', `/exercises/${id}`), api('GET', '/tags')])
   await history.load()
   showDetails()
   $('#details').hidden = false

@@ -212,7 +212,7 @@ test('media: upload, stream, list, delete, and keep private', async () => {
 
 test('pages are served', async () => {
   const { app } = await setup()
-  for (const url of ['/', '/daily', '/exercises', '/exercises/1', '/tables']) {
+  for (const url of ['/', '/daily', '/exercises', '/exercises/squat-k7m2x9qf4t', '/tables']) {
     const res = await app.inject(url)
     assert.equal(res.statusCode, 200, url)
     assert.match(res.headers['content-type'] as string, /text\/html/)
@@ -290,9 +290,16 @@ test('one exercise and its sets', async () => {
   await ann('POST', '/sets', { exercise_id: squat.id, reps: 5 })
   await ann('POST', '/sets', { exercise_id: plank.id, duration_seconds: 60 })
 
-  assert.equal((await ann('GET', `/exercises/${squat.id}`)).body.set_count, 1)
-  assert.equal((await ann('GET', '/exercises/999')).status, 404)
-  assert.equal((await bob('GET', `/exercises/${squat.id}`)).status, 404)
+  assert.match(squat.public_id, /^[2-9a-z]{10}$/)
+  assert.notEqual(squat.public_id, plank.public_id)
+  for (const ref of [squat.public_id, `squat-${squat.public_id}`, `an-old-name-${squat.public_id}`]) {
+    assert.equal((await ann('GET', `/exercises/${ref}`)).body.set_count, 1, ref)
+  }
+  for (const ref of [String(squat.id), 'squat', `${squat.public_id}-x`]) {
+    assert.equal((await ann('GET', `/exercises/${ref}`)).status, 404, ref)
+  }
+  assert.equal((await bob('GET', `/exercises/${squat.public_id}`)).status, 404)
+  assert.equal((await ann('GET', '/sets')).body.sets[1].exercise_public_id, squat.public_id)
   const names = async (who: typeof ann, id: number) =>
     (await who('GET', `/sets?exercise_id=${id}`)).body.sets.map((s: any) => [s.exercise, s.kind])
   assert.deepEqual(await names(ann, squat.id), [['Squat', 'reps']])
