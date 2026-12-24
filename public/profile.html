@@ -28,10 +28,22 @@
   <main>
     <h1 id="name">Profile</h1>
 
+    <form id="plan-form">
+      <h2>Daily plan</h2>
+      <p class="hint">Exercises you want to do every day. The Log page shows which ones you've done and which are left.</p>
+      <ol id="plan"></ol>
+      <div class="add-row" id="add-to-plan">
+        <label>Add an exercise <select name="exercise_id" required></select></label>
+        <button class="primary">Add</button>
+      </div>
+      <p class="hint" id="no-more" hidden></p>
+      <p class="error" role="alert"></p>
+    </form>
+
     <form id="agent-form">
       <h2>Agent tokens</h2>
       <p class="hint">A token lets an AI agent, like Grok, read your log and add to it. Create one for each agent, and keep it private.</p>
-      <div class="add-agent">
+      <div class="add-row">
         <label>Agent name <input name="name" maxlength="50" placeholder="grok" autocomplete="off" autocapitalize="none" required></label>
         <button class="primary">Create token</button>
       </div>

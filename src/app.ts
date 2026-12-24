@@ -10,6 +10,7 @@ import { isUniqueViolation, type DB } from './db.ts'
 import { daySchema, fieldsFor, listCalendar, listDays, listNotes, listSets, logDay, logSets, saveNote, setSchema, type DayFields, type Kind, type SetFields } from './log.ts'
 import { registerMcp } from './mcp.ts'
 import { MAX_MEDIA_BYTES, mediaTypes, removeMedia, saveMedia, TooLargeError } from './media.ts'
+import { getPlan, savePlan } from './plan.ts'
 import { newPublicId, publicIdFrom } from './public-id.ts'
 import { tags, type Tag } from './tags.ts'
 
@@ -250,6 +251,12 @@ export async function buildApp(db: DB, options: { mediaDir: string; logger?: boo
 
     api.patch<{ Params: { date: string }; Body: DayFields }>('/days/:date', body([], daySchema),
       async (req) => logDay(db, req.user.id, req.params.date, req.body))
+
+    api.get('/plan', async (req) => getPlan(db, req.user.id))
+
+    const planSchema = { exercise_ids: { type: 'array', items: { type: 'integer' }, uniqueItems: true, maxItems: 100 } }
+    api.put<{ Body: { exercise_ids: number[] } }>('/plan', body(['exercise_ids'], planSchema),
+      async (req) => savePlan(db, req.user.id, req.body.exercise_ids))
 
     api.get('/notes', async (req) => listNotes(db, req.user.id))
 

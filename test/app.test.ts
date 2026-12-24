@@ -46,7 +46,7 @@ test('login rejects bad credentials and logout ends the session', async () => {
 test('data routes need a session, and expired sessions do not count', async () => {
   const { app, db, as } = await setup()
   for (const [method, url] of [['GET', '/api/exercises'], ['POST', '/api/exercises'], ['GET', '/api/exercises/1'], ['PATCH', '/api/exercises/1'],
-    ['GET', '/api/sets'], ['POST', '/api/sets'], ['GET', '/api/calendar'], ['GET', '/api/notes'], ['PUT', '/api/notes/2026-01-01'],
+    ['GET', '/api/sets'], ['POST', '/api/sets'], ['GET', '/api/calendar'], ['GET', '/api/plan'], ['PUT', '/api/plan'], ['GET', '/api/notes'], ['PUT', '/api/notes/2026-01-01'],
     ['POST', '/api/exercises/1/media'],
     ['GET', '/api/days'], ['PATCH', '/api/days/2026-01-01'],
     ['GET', '/api/agents'], ['POST', '/api/agents'], ['DELETE', '/api/agents/1'],
@@ -201,7 +201,7 @@ test('calendar: every set in a range, with its tag', async () => {
     await ann('POST', '/sets', { exercise_id: run.id, reps: 1, date })
   }
   const url = '/calendar?from=2026-01-01&before=2026-02-01'
-  assert.deepEqual((await ann('GET', url)).body, ['2026-01-01', '2026-01-31'].map((performed_at) => ({ performed_at, exercise: 'Run', tag: 'Cardio' })))
+  assert.deepEqual((await ann('GET', url)).body, ['2026-01-01', '2026-01-31'].map((performed_at) => ({ performed_at, exercise_id: run.id, exercise: 'Run', tag: 'Cardio' })))
   assert.deepEqual((await bob('GET', url)).body, [])
   assert.equal((await ann('GET', '/calendar?from=2026-01-01')).status, 400)
 })
@@ -221,6 +221,24 @@ test('notes: one per day, editable, and private', async () => {
   assert.equal((await ann('PUT', '/notes/2026-02-30', { text: 'x' })).status, 400)
   assert.equal((await ann('PUT', '/notes/2999-01-01', { text: 'x' })).status, 400)
   assert.equal((await ann('PUT', '/notes/2026-01-01', { text: 'x'.repeat(5001) })).status, 400)
+})
+
+test('plan: ordered, replaced as a whole, and private', async () => {
+  const { as } = await setup()
+  const ann = await as('ann')
+  const bob = await as('bob')
+  const make = async (who: typeof ann, name: string) => (await who('POST', '/exercises', { name, kind: 'reps' })).body.id
+  const [a, b, c] = [await make(ann, 'A'), await make(ann, 'B'), await make(ann, 'C')]
+  const bobs = await make(bob, 'A')
+  assert.deepEqual((await ann('GET', '/plan')).body, [])
+  await bob('PUT', '/plan', { exercise_ids: [bobs] })
+  assert.deepEqual((await ann('PUT', '/plan', { exercise_ids: [c, a] })).body, [c, a])
+  assert.deepEqual((await ann('PUT', '/plan', { exercise_ids: [b, c, a] })).body, [b, c, a])
+  assert.equal((await ann('PUT', '/plan', { exercise_ids: [a, bobs] })).status, 400)
+  assert.equal((await ann('PUT', '/plan', { exercise_ids: [a, a] })).status, 400)
+  assert.deepEqual((await ann('GET', '/plan')).body, [b, c, a], 'a refused change leaves the plan alone')
+  assert.deepEqual((await ann('PUT', '/plan', { exercise_ids: [] })).body, [])
+  assert.deepEqual((await bob('GET', '/plan')).body, [bobs])
 })
 
 test('exercises have a description', async () => {

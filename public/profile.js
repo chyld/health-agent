@@ -1,4 +1,5 @@
 import { $, api, confirmButton, el, onSubmit } from './common.js'
+import './plan.js'
 import { loadUser } from './topbar.js'
 
 let agents = []

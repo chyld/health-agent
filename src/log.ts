@@ -62,7 +62,7 @@ export function listSets(db: DB, userId: number, { exerciseId = null, before, li
 
 /** Dates compare correctly with both kinds of performed_at, since each starts with a date. */
 export const listCalendar = (db: DB, userId: number, from: string, before: string) => db.prepare(`
-  SELECT performed_at, exercises.name AS exercise, tag FROM sets JOIN exercises ON exercises.id = exercise_id
+  SELECT performed_at, exercise_id, exercises.name AS exercise, tag FROM sets JOIN exercises ON exercises.id = exercise_id
   WHERE user_id = ? AND performed_at >= ? AND performed_at < ? ORDER BY performed_at, sets.id
 `).all(userId, from, before)
 

@@ -142,6 +142,13 @@ export const migrations: (string | ((db: DB) => void))[] = [
     PRIMARY KEY (user_id, date)
   ) STRICT;
   `,
+  // The exercises each user plans to do every day.
+  `
+  CREATE TABLE plan_exercises (
+    exercise_id INTEGER PRIMARY KEY REFERENCES exercises(id) ON DELETE CASCADE,
+    position INTEGER NOT NULL
+  ) STRICT;
+  `,
 ]
 
 export function openDb(path: string): DB {

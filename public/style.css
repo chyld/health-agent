@@ -124,6 +124,19 @@ details[open] > summary::before { rotate: 45deg; }
 .barbell .green { animation-delay: .36s; }
 @keyframes load { from { transform: translateX(var(--from)); opacity: 0; } }
 
+/* Today's plan */
+#today { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; }
+.today-head { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; padding: .8rem 1.15rem .5rem; }
+.today-head h2 { margin: 0; font-size: 1.1rem; }
+#today-count { color: var(--accent); font-weight: 700; }
+#today-list li { padding: 0; border: 0; border-top: 1px solid var(--line); }
+#today-list button { display: flex; align-items: center; gap: .7rem; width: 100%; min-height: 2.75rem; padding: .3rem 1.15rem; border: 0; border-radius: 0; font-size: 1rem; text-align: left; }
+#today-list button:hover { background: color-mix(in srgb, var(--accent) 7%, transparent); }
+#today-list button:focus-visible { outline-offset: -2px; }
+#today-list .done .name { color: var(--muted); font-weight: 500; }
+.check { flex: none; display: grid; place-items: center; width: 1.4rem; height: 1.4rem; border: 2px solid var(--line); border-radius: 50%; font-size: .85rem; line-height: 1; font-weight: 900; }
+.done .check { border-color: var(--plate-green); background: var(--plate-green); color: #fff; }
+
 /* Last 7 days */
 #week { display: flex; align-items: end; justify-content: space-between; gap: 1.5rem; padding: 0 .25rem; }
 #week-total { margin: 0; color: var(--muted); max-width: 9rem; line-height: 1.3; }
@@ -211,13 +224,18 @@ button.tag[aria-pressed=true] { background: var(--c); color: light-dark(#fff, #1
 }
 
 /* Profile */
-#agent-form, #agent-list li { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 1.15rem; }
-#agent-form h2, #agent-list h2 { margin: 0; font-size: 1.1rem; overflow-wrap: anywhere; }
-.add-agent, .copy { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem; align-items: end; }
+#agent-form, #plan-form, #agent-list li { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 1.15rem; }
+#agent-form h2, #plan-form h2, #agent-list h2 { margin: 0; font-size: 1.1rem; overflow-wrap: anywhere; }
+.add-row, .copy { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem; align-items: end; }
 .copy input { font: .85rem ui-monospace, monospace; text-overflow: ellipsis; }
 .copy button { min-width: 5.5rem; }
 #agent-list, #agent-list li { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
 .agent { display: flex; align-items: center; gap: .5rem; }
+#plan { margin: 0; padding: 0; list-style: none; counter-reset: plan; }
+#plan:empty { display: none; }
+#plan li { counter-increment: plan; }
+#plan li::before { content: counter(plan); flex: none; min-width: 1.4rem; color: var(--muted); font-weight: 700; font-variant-numeric: tabular-nums; }
+#plan .name { font-weight: 600; }
 .confirm { color: var(--error); border-color: var(--error); }
 
 /* Exercise cards: compact rows. --c, from the tag's .tag-<color> class, colors the hover border and the initial shown without a photo. */

@@ -1,4 +1,5 @@
 import { $, api, el, kinds, mediaElement, onSubmit, tagFilter, today } from './common.js'
+import { dayOf } from './history.js'
 import { loadUser } from './topbar.js'
 
 const inputs = {
@@ -23,21 +24,16 @@ function showLogin(hasUsers) {
 }
 
 async function showApp() {
-  exercises = await api('GET', '/exercises')
+  ;[exercises] = await Promise.all([api('GET', '/exercises'), loadPlan()])
   $('#login-view').hidden = true
   $('.topbar').hidden = false
   $('#app-view').hidden = false
-  // Only offer tags that would find something to log.
-  isShowing = tagFilter($('#tag-filter'), exercises.filter((e) => !e.hidden_at), renderPicker)
-  renderPicker()
+  resetFilter()
+  renderPlan()
   // Links from an exercise's page look like /?exercise=k7m2x9qf4t
   const wanted = new URLSearchParams(location.search).get('exercise')
   const linked = exercises.find((e) => e.public_id === wanted && !e.hidden_at)
-  if (linked) {
-    exerciseSelect.value = linked.id
-    renderFields()
-    renderHowTo()
-  }
+  if (linked) choose(linked)
 }
 
 async function start() {
@@ -50,6 +46,20 @@ async function start() {
 
 const setForm = $('#set-form')
 const exerciseSelect = setForm.elements.exercise_id
+
+/** Shows every tag's exercises. Only offers tags that would find something to log. */
+function resetFilter() {
+  isShowing = tagFilter($('#tag-filter'), exercises.filter((e) => !e.hidden_at), renderPicker)
+  renderPicker()
+}
+
+function choose(exercise) {
+  if (!isShowing(exercise)) resetFilter()
+  if (exerciseSelect.value === String(exercise.id)) return
+  exerciseSelect.value = exercise.id
+  renderFields()
+  renderHowTo()
+}
 
 function renderPicker() {
   const active = exercises.filter((e) => !e.hidden_at)
@@ -111,10 +121,50 @@ onSubmit(setForm, async (data) => {
     body.duration_seconds = Number(data.get('minutes')) * 60 + Number(data.get('seconds'))
     if (!body.duration_seconds) throw new Error('Enter a time')
   }
-  await api('POST', '/sets', body)
+  recentSets.push(await api('POST', '/sets', body))
+  renderPlan()
   const button = $('.primary', setForm)
   button.textContent = 'Logged'
   setTimeout(() => { button.textContent = 'Log set' }, 1200)
+})
+
+// ---- Today's plan
+
+let plan = [] // exercise ids, in order
+let recentSets = [] // from around today, since set times are in UTC
+
+async function loadPlan() {
+  const day = (offset) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10)
+  ;[plan, recentSets] = await Promise.all([api('GET', '/plan'), api('GET', `/calendar?from=${day(-2)}&before=${day(3)}`)])
+}
+
+function renderPlan() {
+  const planned = plan.map((id) => exercises.find((e) => e.id === id)).filter((e) => e && !e.hidden_at)
+  const now = new Date().toDateString()
+  const todaysSets = recentSets.filter((s) => dayOf(s).toDateString() === now)
+  let done = 0
+  $('#today-list').replaceChildren(...planned.map((exercise) => {
+    const count = todaysSets.filter((s) => s.exercise_id === exercise.id).length
+    if (count) done++
+    const button = el('button', { type: 'button', className: count ? 'done' : '' },
+      el('span', { className: 'check', ariaHidden: 'true' }, count ? '✓' : ''),
+      el('span', { className: 'name' }, exercise.name),
+      el('small', {}, count ? `${count} ${count === 1 ? 'set' : 'sets'}` : 'To do'))
+    button.addEventListener('click', () => {
+      choose(exercise)
+      setForm.scrollIntoView({ block: 'nearest' })
+      $('#set-fields input').focus()
+    })
+    return el('li', {}, button)
+  }))
+  $('#today-count').textContent = done === planned.length ? 'All done!' : `${done} of ${planned.length} done`
+  $('#today').hidden = !planned.length
+  $('#no-plan').hidden = planned.length > 0 || !exercises.some((e) => !e.hidden_at)
+}
+
+// Catch up after midnight, or on sets logged elsewhere, such as by an agent.
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && !$('#app-view').hidden) loadPlan().then(renderPlan).catch(() => {}) // logging still works, and shows its own errors
 })
 
 // ---- Session
