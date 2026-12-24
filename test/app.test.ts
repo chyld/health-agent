@@ -37,7 +37,8 @@ test('login rejects bad credentials and logout ends the session', async () => {
 test('data routes need a session, and expired sessions do not count', async () => {
   const { app, db, as } = await setup()
   for (const [method, url] of [['GET', '/api/exercises'], ['POST', '/api/exercises'], ['PATCH', '/api/exercises/1'],
-    ['GET', '/api/sets'], ['POST', '/api/sets'], ['DELETE', '/api/sets/1']] as const) {
+    ['GET', '/api/sets'], ['POST', '/api/sets'], ['DELETE', '/api/sets/1'],
+    ['GET', '/api/tables']] as const) {
     assert.equal((await app.inject({ method, url })).statusCode, 401, `${method} ${url}`)
   }
   const ann = await as('ann')
@@ -139,4 +140,19 @@ test('history is paged, newest first', async () => {
   assert.equal(first.more, true)
   const second = (await ann('GET', `/sets?before=${first.sets.at(-1).id}`)).body
   assert.deepEqual([second.sets.length, second.more], [1, false])
+})
+
+test('tables shows raw rows for the logged-in user only', async () => {
+  const { app, as } = await setup()
+  const ann = await as('ann')
+  const bob = await as('bob')
+  const { id } = (await ann('POST', '/exercises', { name: 'Squat', kind: 'weight_reps' })).body
+  await ann('POST', '/sets', { exercise_id: id, weight_lb: 225, reps: 5 })
+
+  const tables = (await ann('GET', '/tables')).body
+  assert.deepEqual(tables.map((t: any) => [t.name, t.total, t.rows.length]), [['exercises', 1, 1], ['sets', 1, 1]])
+  assert.equal(tables[1].rows[0].weight_lb, 225)
+  assert.deepEqual(tables[0].columns[0], { name: 'id', type: 'INTEGER' })
+  assert.deepEqual((await bob('GET', '/tables')).body.map((t: any) => t.total), [0, 0])
+  assert.match((await app.inject('/tables')).headers['content-type'] as string, /text\/html/)
 })

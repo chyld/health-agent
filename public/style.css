@@ -46,3 +46,14 @@ li button { font-size: .875rem; min-height: 2.5rem; padding: 0 .6rem; }
 li.archived .name { color: var(--muted); }
 .confirm { color: var(--error); border-color: var(--error); }
 #older { width: 100%; margin-top: 1rem; }
+a { color: var(--accent); }
+
+/* /tables */
+main.wide { max-width: 70rem; }
+.table-scroll { overflow-x: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+table { border-collapse: collapse; width: 100%; font-size: .875rem; }
+th, td { padding: .5rem .75rem; text-align: left; white-space: nowrap; border-bottom: 1px solid var(--line); }
+tbody tr:last-child td { border-bottom: 0; }
+th small { display: block; font-weight: 400; color: var(--muted); }
+td.number { font-variant-numeric: tabular-nums; }
+td.null { color: var(--muted); }

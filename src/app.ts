@@ -16,6 +16,7 @@ type SetFields = { reps?: number; weight_lb?: number; duration_seconds?: number;
 
 const COOKIE = 'exercise_session'
 const PAGE_SIZE = 200
+const TABLE_ROWS = 500
 
 const fieldsFor: Record<Kind, { required: (keyof SetFields)[]; optional: (keyof SetFields)[] }> = {
   weight_reps: { required: ['weight_lb', 'reps'], optional: [] },
@@ -58,6 +59,8 @@ export async function buildApp(db: DB, options: { logger?: boolean } = {}): Prom
       return reply.code(403).send({ message: 'Cross-site request blocked' })
     }
   })
+
+  app.get('/tables', (_req, reply) => reply.sendFile('tables.html'))
 
   app.get('/api/session', async (req) => ({
     username: sessionUser(db, req.cookies[COOKIE])?.username ?? null,
@@ -138,6 +141,20 @@ export async function buildApp(db: DB, options: { logger?: boolean } = {}): Prom
         }
         return findExercise(req.user.id, exercise.id)
       })
+
+    // Raw rows for the /tables page. Only the user's own, and never users or sessions.
+    api.get('/tables', async (req) => {
+      const owned = {
+        exercises: 'user_id = ?',
+        sets: 'exercise_id IN (SELECT id FROM exercises WHERE user_id = ?)',
+      }
+      return Object.entries(owned).map(([table, where]) => ({
+        name: table,
+        columns: db.prepare('SELECT name, type FROM pragma_table_info(?)').all(table),
+        total: db.prepare(`SELECT count(*) AS n FROM ${table} WHERE ${where}`).get(req.user.id)!.n,
+        rows: db.prepare(`SELECT * FROM ${table} WHERE ${where} ORDER BY id DESC LIMIT ?`).all(req.user.id, TABLE_ROWS),
+      }))
+    })
 
     // Newest first. Pass ?before=<id of the last set you have> for the next page.
     api.get<{ Querystring: { before?: string } }>('/sets', async (req) => {
