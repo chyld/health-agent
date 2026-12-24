@@ -1,0 +1,15 @@
+# For a server where a reverse proxy on the external "proxy" network handles HTTPS.
+# Turn it on by putting this in .env, so every docker compose command uses both files:
+#   COMPOSE_FILE=compose.yaml:compose.prod.yaml
+services:
+  app:
+    ports: !reset []
+    environment:
+      BEHIND_PROXY: "1"
+    networks:
+      proxy:
+        aliases:
+          - health-agent
+networks:
+  proxy:
+    external: true

@@ -7,6 +7,25 @@ A small web app for logging sets, body weight and calories. One container: Node,
 
 Then open http://localhost:8080. It's only reachable from this machine.
 
+## On a server
+
+`compose.prod.yaml` is for a server with a reverse proxy, such as Caddy, on an external Docker network named
+`proxy`. The app publishes no ports, and the proxy reaches it at `health-agent:8080`.
+
+    git clone https://github.com/chyld/health-agent.git && cd health-agent
+    echo COMPOSE_FILE=compose.yaml:compose.prod.yaml > .env
+    docker compose up -d --build
+    docker compose exec app user add yourname
+
+In the Caddyfile:
+
+    health-agent.example.com {
+            encode zstd gzip
+            reverse_proxy health-agent:8080
+    }
+
+To update: `git pull && docker compose up -d --build`
+
 ## Users
 
 There is no sign-up page. Manage users from the command line:

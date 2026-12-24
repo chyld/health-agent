@@ -66,6 +66,21 @@ test('login is rate limited', async () => {
   assert.deepEqual([...new Set(statuses)], [401, 429])
 })
 
+test('behind a proxy: secure cookies, and a login limit per visitor', async () => {
+  const { db, mediaDir } = await setup()
+  const app = await buildApp(db, { mediaDir, behindProxy: true })
+  const login = (password: string, forwarded: string) => app.inject({
+    method: 'POST', url: '/api/login', payload: { username: 'ann', password }, headers: { 'x-forwarded-for': forwarded },
+  })
+  const ok = await login('correct horse', '203.0.113.1')
+  assert.equal(ok.cookies[0].secure, true)
+  assert.match(ok.headers['strict-transport-security'] as string, /max-age/)
+  // Only the address the proxy added, the last one, counts. A visitor can make up the others.
+  for (let i = 0; i < 9; i++) await login('wrong', `198.51.100.${i}, 203.0.113.1`)
+  assert.equal((await login('wrong', '198.51.100.99, 203.0.113.1')).statusCode, 429)
+  assert.equal((await login('correct horse', '203.0.113.2')).statusCode, 204)
+})
+
 test('cross-site writes are blocked', async () => {
   const { app } = await setup()
   const res = await app.inject({ method: 'POST', url: '/api/logout', headers: { 'sec-fetch-site': 'same-site' } })

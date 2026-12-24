@@ -57,10 +57,13 @@ function exerciseError(err: unknown, reply: FastifyReply) {
   throw err
 }
 
-export async function buildApp(db: DB, options: { mediaDir: string; logger?: boolean }): Promise<FastifyInstance> {
-  const { mediaDir } = options
+/** behindProxy: only reachable through a reverse proxy, which serves it over HTTPS. */
+export async function buildApp(db: DB, options: { mediaDir: string; logger?: boolean; behindProxy?: boolean }): Promise<FastifyInstance> {
+  const { mediaDir, behindProxy = false } = options
   const app = Fastify({
     logger: options.logger ?? false,
+    // Take the visitor's address from the proxy, which is on Docker's private network. Otherwise everyone would share one login rate limit.
+    trustProxy: behindProxy && 'loopback, uniquelocal',
     // Reject wrong types instead of guessing: "" or null must not become 0 reps.
     ajv: { customOptions: { coerceTypes: false, removeAdditional: false } },
   })
@@ -73,6 +76,7 @@ export async function buildApp(db: DB, options: { mediaDir: string; logger?: boo
     reply.header('Content-Security-Policy',
       "default-src 'self'; style-src-elem 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'")
     reply.header('X-Content-Type-Options', 'nosniff')
+    if (behindProxy) reply.header('Strict-Transport-Security', 'max-age=31536000')
     // SameSite cookies ignore ports, so another app on localhost could still post here.
     const site = req.headers['sec-fetch-site']
     if (req.method !== 'GET' && site && site !== 'same-origin') {
@@ -102,7 +106,7 @@ export async function buildApp(db: DB, options: { mediaDir: string; logger?: boo
     const token = await login(db, req.body.username.trim(), req.body.password)
     if (!token) return reply.code(401).send({ message: 'Wrong username or password' })
     reply.setCookie(COOKIE, token, {
-      path: '/', httpOnly: true, sameSite: 'strict', maxAge: SESSION_DAYS * 86_400,
+      path: '/', httpOnly: true, secure: behindProxy, sameSite: 'strict', maxAge: SESSION_DAYS * 86_400,
     })
     return reply.code(204).send()
   })
