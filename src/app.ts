@@ -85,7 +85,9 @@ export async function buildApp(db: DB, options: { mediaDir: string; logger?: boo
   await app.register(fastifyStatic, { root: join(import.meta.dirname, '../public') })
 
   app.addHook('onRequest', async (req, reply) => {
-    reply.header('Content-Security-Policy', "default-src 'self'; frame-ancestors 'none'; base-uri 'none'")
+    // Inline <style> is allowed so browser extensions, like video speed controls, can style what they add.
+    reply.header('Content-Security-Policy',
+      "default-src 'self'; style-src-elem 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'")
     reply.header('X-Content-Type-Options', 'nosniff')
     // SameSite cookies ignore ports, so another app on localhost could still post here.
     const site = req.headers['sec-fetch-site']

@@ -103,7 +103,9 @@ export function mediaElement(exercise, media, index) {
   const src = `/api/media/${media.id}`
   const label = `${exercise.name}, ${media.type.startsWith('video/') ? 'video' : 'photo'} ${index + 1}`
   if (media.type.startsWith('video/')) {
-    return el('video', { src, controls: true, preload: 'metadata', playsInline: true, ariaLabel: label })
+    // The wrapper keeps controls added by browser extensions on the video when the layout changes.
+    return el('div', { className: 'video' },
+      el('video', { src, controls: true, preload: 'metadata', playsInline: true, ariaLabel: label }))
   }
   return el('a', { href: src, target: '_blank' }, el('img', { src, alt: label, loading: 'lazy' }))
 }
