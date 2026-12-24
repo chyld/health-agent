@@ -166,21 +166,37 @@ button.tag[aria-pressed=true] { background: var(--c); color: light-dark(#fff, #1
 .tag-yellow { --c: light-dark(#7a5b00, #ecc94b); }
 .tag-green { --c: light-dark(#23712c, #7fd488); }
 .tag-teal { --c: light-dark(#0b6e6a, #5ad1ca); }
+.tag-cyan { --c: light-dark(#006a8c, #63cdf5); }
 .tag-blue { --c: light-dark(#1259b8, #82b7ff); }
 .tag-indigo { --c: light-dark(#4742c4, #a9a6ff); }
 .tag-purple { --c: light-dark(#7a33b0, #d09cff); }
 .tag-pink { --c: light-dark(#a9266f, #ff94c9); }
+.tag-brown { --c: light-dark(#6f4631, #cfa386); }
 .tag-gray { --c: light-dark(#555e57, #b4bdb6); }
 .tag-picker { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; gap: .6rem; }
 .tag-picker legend { padding: 0 0 .3rem; font-size: .875rem; font-weight: 500; color: var(--muted); }
-.tag-fields { display: grid; grid-template-columns: 2fr 1fr; gap: .75rem; }
+.tag-fields { display: grid; grid-template-columns: 1fr auto; gap: .75rem; }
+#new-color { display: grid; gap: .3rem; font-size: .875rem; font-weight: 500; color: var(--muted); }
+.color-picker { display: flex; flex: none; }
+.swatch { width: 2.9rem; min-height: 2.9rem; padding: 0; border: 0; border-radius: 10px; background: var(--c); }
+.swatch:hover { filter: brightness(1.1); }
+.tag-auto { background: conic-gradient(#e5352b, #f2b90c, #22a45a, #2f7bea, #a34be0, #e5352b); }
+.palette { padding: .75rem; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
+.palette:popover-open { display: grid; grid-template-columns: repeat(6, 2.5rem); gap: .5rem; }
+.palette .swatch { width: 2.5rem; min-height: 2.5rem; border-radius: 50%; }
+.palette .tag-auto { width: auto; grid-column: 1 / -1; border-radius: 10px; }
+.palette .swatch[aria-pressed=true] { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--text); }
+/* Next to its button. Browsers without this show the palette mid-screen. */
+@supports (position-area: bottom) {
+  .palette { inset: auto; margin: .4rem 0; position-area: bottom span-left; position-try-fallbacks: flip-block; }
+}
 #tag-list { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: .25rem 1rem; }
 #tag-list:empty { display: none; }
 #tag-list li:last-child { border-bottom: 0; }
 #tag-list form { flex: 1; display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; min-width: 0; }
 #tag-list input { flex: 1 1 6rem; width: 0; }
-#tag-list select { flex: 0 0 6.75rem; }
 #tag-list .preview { flex: 0 0 6.25rem; }
+@media (max-width: 52rem) { #tag-list .preview { flex-basis: 5.25rem; } }
 
 /* Exercise cards, tinted with --c from the first tag's .tag-<color> class */
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap: 1rem; }

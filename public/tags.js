@@ -2,9 +2,32 @@ import { $, api, attempt, el, onSubmit, tagChip } from './common.js'
 import './topbar.js'
 
 // The same list as tagColors in src/tags.ts.
-const tagColors = ['red', 'orange', 'yellow', 'green', 'teal', 'blue', 'indigo', 'purple', 'pink', 'gray']
-const colorOptions = () => tagColors.map((c) => new Option(c, c))
+const tagColors = ['red', 'orange', 'yellow', 'green', 'teal', 'cyan', 'blue', 'indigo', 'purple', 'pink', 'brown', 'gray']
 const tags = []
+
+/** A button showing the chosen color, which opens a palette to pick another. '' is automatic. */
+function colorPicker(label, value, { auto = false, onChange = () => {} } = {}) {
+  const palette = el('div', { className: 'palette', popover: 'auto' })
+  const button = el('button', { type: 'button', popoverTargetElement: palette })
+  const swatches = [...(auto ? [''] : []), ...tagColors].map((color) => {
+    const swatch = el('button', { type: 'button', className: `swatch tag-${color || 'auto'}`, title: color || 'automatic', ariaLabel: color || 'automatic' })
+    swatch.addEventListener('click', () => {
+      set(color)
+      palette.hidePopover()
+      onChange(color)
+    })
+    return swatch
+  })
+  function set(color) {
+    value = color
+    button.className = `swatch tag-${color || 'auto'}`
+    button.title = button.ariaLabel = `${label}: ${color || 'automatic'}`
+    for (const swatch of swatches) swatch.ariaPressed = String(swatch.title === (color || 'automatic'))
+  }
+  set(value)
+  palette.append(...swatches)
+  return { element: el('span', { className: 'color-picker' }, button, palette), get value() { return value }, set }
+}
 
 function render() {
   tags.sort((a, b) => a.name.localeCompare(b.name))
@@ -14,12 +37,10 @@ function render() {
 
 function tagRow(tag) {
   const name = el('input', { name: 'name', value: tag.name, maxLength: 30, required: true, ariaLabel: `Name of ${tag.name}` })
-  const color = el('select', { name: 'color', ariaLabel: `Color of ${tag.name}` }, ...colorOptions())
-  color.value = tag.color
   const save = el('button', {}, 'Save')
   const chip = tagChip(tag)
-  color.addEventListener('change', () => { chip.className = `tag tag-${color.value}` })
-  const form = el('form', {}, el('span', { className: 'preview' }, chip), name, color, save)
+  const color = colorPicker(`Color of ${tag.name}`, tag.color, { onChange: (c) => { chip.className = `tag tag-${c}` } })
+  const form = el('form', {}, el('span', { className: 'preview' }, chip), name, color.element, save)
   form.addEventListener('submit', (event) => {
     event.preventDefault()
     attempt(save, $('#tag-error'), async () => {
@@ -33,12 +54,14 @@ function tagRow(tag) {
 }
 
 const form = $('#tag-form')
-form.elements.color.append(...colorOptions())
+const newColor = colorPicker('Color', '', { auto: true })
+$('#new-color').append(newColor.element)
 
 onSubmit(form, async (data) => {
-  const color = data.get('color')
+  const color = newColor.value
   tags.push(await api('POST', '/tags', { name: data.get('name'), ...(color && { color }) }))
   form.reset()
+  newColor.set('')
   render()
   form.elements.name.focus()
 })

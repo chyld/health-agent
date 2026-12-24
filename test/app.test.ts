@@ -256,6 +256,7 @@ test('tags: create, color, attach, rename, and keep private', async () => {
   assert.equal(strength.color, 'orange', 'picks an unused color')
   assert.equal((await ann('POST', '/tags', { name: 'STRENGTH' })).status, 409)
   assert.equal((await ann('POST', '/tags', { name: 'x', color: 'beige' })).status, 400)
+  assert.equal((await bob('POST', '/tags', { name: 'x', color: 'cyan' })).body.color, 'cyan')
   const bobs = (await bob('POST', '/tags', { name: 'strength' })).body
 
   const squat = (await ann('POST', '/exercises', { name: 'Squat', kind: 'reps', tag_ids: [strength.id, lower.id] })).body

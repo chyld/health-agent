@@ -1,7 +1,7 @@
 import type { DB } from './db.ts'
 
 // Each color needs a matching .tag-<color> rule in public/style.css.
-export const tagColors = ['red', 'orange', 'yellow', 'green', 'teal', 'blue', 'indigo', 'purple', 'pink', 'gray'] as const
+export const tagColors = ['red', 'orange', 'yellow', 'green', 'teal', 'cyan', 'blue', 'indigo', 'purple', 'pink', 'brown', 'gray'] as const
 export type TagColor = typeof tagColors[number]
 
 const starterTags: Record<string, TagColor> = {
