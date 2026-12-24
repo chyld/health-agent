@@ -1,4 +1,4 @@
-import { $, api, el, onSubmit, today } from './common.js'
+import { $, api, onSubmit, today } from './common.js'
 import './topbar.js'
 
 const FIELDS = ['weight_lb', 'calories_in', 'calories_out']
@@ -23,43 +23,6 @@ function fillForm() {
   $('.error', form).textContent = ''
 }
 
-function formatDate(value) {
-  const [y, m, d] = value.split('-').map(Number)
-  return new Date(y, m - 1, d).toLocaleDateString(undefined, {
-    weekday: 'short', month: 'short', day: 'numeric', year: y === new Date().getFullYear() ? undefined : 'numeric',
-  })
-}
-
-/** The date, as a button that opens the day in the form if it still has blanks. */
-function dateLabel(day) {
-  const blank = FIELDS.find((field) => isBlank(day, field))
-  if (!blank) return formatDate(day.date)
-  const pick = el('button', { type: 'button', className: 'link', ariaLabel: `Fill in ${formatDate(day.date)}` }, formatDate(day.date))
-  pick.addEventListener('click', () => {
-    date.value = day.date
-    fillForm()
-    form.scrollIntoView({ block: 'nearest' })
-    form.elements[blank].focus()
-  })
-  return pick
-}
-
-function row(day) {
-  const net = day.calories_in === null || day.calories_out === null ? null : day.calories_in - day.calories_out
-  const cell = (value, options) =>
-    el('td', { className: 'number' }, value === null ? '–' : value.toLocaleString(undefined, options))
-  return el('tr', {}, el('td', {}, dateLabel(day)), cell(day.weight_lb), cell(day.calories_in), cell(day.calories_out),
-    cell(net, { signDisplay: 'exceptZero' }))
-}
-
-function render() {
-  days.sort((a, b) => b.date.localeCompare(a.date))
-  $('#days tbody').replaceChildren(...days.map(row))
-  $('#days').hidden = !days.length
-  $('#no-days').hidden = days.length > 0
-  fillForm()
-}
-
 onSubmit(form, async () => {
   const values = {}
   for (const field of FIELDS) {
@@ -68,17 +31,23 @@ onSubmit(form, async () => {
   }
   const saved = await api('PATCH', `/days/${date.value}`, values)
   days = [...days.filter((d) => d.date !== saved.date), saved]
-  render()
+  fillForm()
+  const button = $('.primary', form)
+  button.textContent = 'Saved'
+  setTimeout(() => { button.textContent = 'Save day' }, 1200)
 })
 
 date.addEventListener('change', fillForm)
-date.value = date.max = today()
+date.max = today()
+// The history page links here to fill in a day's blanks, like /daily?date=2026-01-31
+date.value = new URLSearchParams(location.search).get('date') ?? ''
+if (!date.value) date.value = today()
 // The page may be left open past midnight.
 document.addEventListener('visibilitychange', () => { date.max = today() })
 
 try {
   days = await api('GET', '/days')
-  render()
+  fillForm()
 } catch (err) {
   $('.error', form).textContent = err.message
 }

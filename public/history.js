@@ -1,4 +1,4 @@
-// Logged sets grouped by day. Used by the log page and each exercise's page, which
+// Logged sets grouped by day. Used by the history page and each exercise's page, which
 // both have #history, #older and #history-error.
 
 import { $, api, attempt, el, exercisePath } from './common.js'
@@ -39,17 +39,10 @@ export function createHistory({ exerciseId, onChange = () => {} } = {}) {
     if (exerciseId) query.set('exercise_id', exerciseId)
     if (last) query.set('before', last)
     const page = await api('GET', `/sets?${query}`)
-    // A set added here for an older day can turn up again in a later page.
-    sets.push(...page.sets.filter((set) => !sets.some((s) => s.id === set.id)))
+    sets.push(...page.sets)
     last = page.sets.at(-1)?.id ?? last
     more = page.more
     render()
-  }
-
-  function add(set) {
-    sets.push(set)
-    render()
-    $(`#set-${set.id}`).classList.add('new')
   }
 
   function render() {
@@ -78,10 +71,10 @@ export function createHistory({ exerciseId, onChange = () => {} } = {}) {
     const when = [time, set.logged_by && `via ${set.logged_by}`].filter(Boolean).join(' ')
     const label = exerciseId ? [when]
       : [el('a', { href: exercisePath(set.exercise, set.exercise_public_id) }, set.exercise), el('small', {}, when)]
-    return el('li', { id: `set-${set.id}` }, el('span', { className: 'name' }, ...label),
+    return el('li', {}, el('span', { className: 'name' }, ...label),
       el('span', { className: 'value' }, describe(set)))
   }
 
   $('#older').addEventListener('click', (event) => attempt(event.currentTarget, errorBox, load))
-  return { load, add }
+  return { load }
 }

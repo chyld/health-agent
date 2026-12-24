@@ -1,5 +1,4 @@
 import { $, api, el, kinds, mediaElement, onSubmit, tagFilter, today } from './common.js'
-import { createHistory, dayOf } from './history.js'
 import { loadUser } from './topbar.js'
 
 const inputs = {
@@ -13,7 +12,6 @@ const inputs = {
 
 let exercises = []
 let isShowing // whether an exercise matches the chosen tag
-const history = createHistory({ onChange: renderWeek })
 
 // ---- Views
 
@@ -25,8 +23,7 @@ function showLogin(hasUsers) {
 }
 
 async function showApp() {
-  const [allExercises] = await Promise.all([api('GET', '/exercises'), history.load()])
-  exercises = allExercises
+  exercises = await api('GET', '/exercises')
   $('#login-view').hidden = true
   $('.topbar').hidden = false
   $('#app-view').hidden = false
@@ -114,36 +111,11 @@ onSubmit(setForm, async (data) => {
     body.duration_seconds = Number(data.get('minutes')) * 60 + Number(data.get('seconds'))
     if (!body.duration_seconds) throw new Error('Enter a time')
   }
-  history.add(await api('POST', '/sets', body))
+  await api('POST', '/sets', body)
   const button = $('.primary', setForm)
   button.textContent = 'Logged'
   setTimeout(() => { button.textContent = 'Log set' }, 1200)
 })
-
-// ---- Last 7 days
-
-/** A bar for each of the last 7 days, sized by how many sets were logged. */
-function renderWeek(sets) {
-  const days = Array.from({ length: 7 }, (_, i) => {
-    const date = new Date()
-    date.setDate(date.getDate() - 6 + i)
-    return { date, count: sets.filter((s) => dayOf(s).toDateString() === date.toDateString()).length }
-  })
-  const most = Math.max(...days.map((d) => d.count))
-  const total = days.reduce((sum, d) => sum + d.count, 0)
-  const active = days.filter((d) => d.count).length
-  $('#week').hidden = !total
-  $('#week-total').replaceChildren(el('strong', {}, String(total)),
-    ` ${total === 1 ? 'set' : 'sets'} on ${active} of the last 7 days`)
-  $('#week-days').replaceChildren(...days.map(({ date, count }) => {
-    const bar = el('span', { className: 'bar' })
-    bar.style.setProperty('--size', count / most || 0)
-    const label = `${date.toLocaleDateString(undefined, { weekday: 'long' })}: ${count} ${count === 1 ? 'set' : 'sets'}`
-    return el('li', { title: label }, bar,
-      el('span', { ariaHidden: 'true' }, date.toLocaleDateString(undefined, { weekday: 'narrow' })),
-      el('span', { className: 'sr-only' }, label))
-  }))
-}
 
 // ---- Session
 

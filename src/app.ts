@@ -84,6 +84,7 @@ export async function buildApp(db: DB, options: { mediaDir: string; logger?: boo
   app.get('/calendar', (_req, reply) => reply.sendFile('calendar.html'))
   app.get('/exercises', (_req, reply) => reply.sendFile('exercises.html'))
   app.get('/exercises/new', (_req, reply) => reply.sendFile('new-exercise.html'))
+  app.get('/history', (_req, reply) => reply.sendFile('history.html'))
   app.get('/profile', (_req, reply) => reply.sendFile('profile.html'))
   app.get('/tags', (_req, reply) => reply.sendFile('tags.html'))
   app.get('/exercises/:ref', (_req, reply) => reply.sendFile('exercise.html'))
