@@ -62,14 +62,21 @@ entries, so only use it over HTTPS. Changing a password doesn't affect agents.
 
 ## Data
 
-The SQLite database and the uploaded photos and videos (in `media/`) are in the
-`exercise-tracker_data` volume. They survive restarts and rebuilds, but `docker compose down -v` deletes them.
+Everything is in the `data` folder: the SQLite database and, in `data/media`, the uploaded photos and videos.
+It survives restarts, rebuilds and `docker compose down`. Git ignores it. It includes agent tokens, so keep it private.
+
+To back it up, stop the app first so the copy is complete:
+
+    docker compose stop
+    cp -a data ~/health-agent-backup
+    docker compose start
 
 ### Starting over
 
 This deletes every user, their entries and their files, and can't be undone:
 
-    docker compose down -v
+    docker compose down
+    rm -rf data
     ./start
     docker compose exec app user add yourname
 

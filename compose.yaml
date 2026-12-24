@@ -4,14 +4,14 @@ services:
     build: .
     init: true
     restart: unless-stopped
+    # Whoever owns ./data. ./start makes both, and saves this in .env.
+    user: ${APP_USER:-1000:1000}
     ports:
       - "127.0.0.1:8080:8080"
     volumes:
-      - data:/data
+      - ./data:/data
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/api/session"]
       interval: 30s
       start_period: 10s
       start_interval: 1s
-volumes:
-  data:

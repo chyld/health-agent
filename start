@@ -12,6 +12,17 @@ if ! grep -qs '^COMPOSE_FILE=' .env && docker network inspect proxy >/dev/null 2
   echo 'Found the "proxy" network, so using compose.prod.yaml (saved in .env)'
 fi
 
+# The app's data. Made here because Docker would make it as root, and the app couldn't write to it.
+# The app runs as you, so the files are yours. If you're root, it runs as an ordinary user instead.
+if [ ! -d data ]; then
+  (umask 077 && mkdir data)
+  [ "$(id -u)" -ne 0 ] || chown 1000:1000 data
+fi
+if ! grep -qs '^APP_USER=' .env; then
+  umask 077
+  printf '\nAPP_USER=%s\n' "$(stat -c %u:%g data)" >> .env
+fi
+
 if ! docker compose up -d --build --wait; then
   docker compose logs --tail 30 app
   echo 'The app did not start. Its latest log is above.' >&2
