@@ -47,7 +47,7 @@ test('data routes need a session, and expired sessions do not count', async () =
   for (const [method, url] of [['GET', '/api/exercises'], ['POST', '/api/exercises'], ['GET', '/api/exercises/1'], ['PATCH', '/api/exercises/1'],
     ['GET', '/api/sets'], ['POST', '/api/sets'],
     ['POST', '/api/exercises/1/media'], ['GET', '/api/tags'], ['POST', '/api/tags'], ['PATCH', '/api/tags/1'], ['DELETE', '/api/tags/1'],
-    ['GET', '/api/days'], ['PATCH', '/api/days/2026-01-01'], ['DELETE', '/api/days/2026-01-01'],
+    ['GET', '/api/days'], ['PATCH', '/api/days/2026-01-01'],
     ['GET', '/api/media/1'], ['DELETE', '/api/media/1']] as const) {
     assert.equal((await app.inject({ method, url })).statusCode, 401, `${method} ${url}`)
   }
@@ -226,7 +226,6 @@ test('days: partial updates merge, null clears, and users are separate', async (
   assert.deepEqual((await ann('GET', '/days')).body.map((d: any) => d.date), ['2026-12-23', '2024-02-29'])
 
   assert.deepEqual((await bob('GET', '/days')).body, [])
-  assert.equal((await bob('DELETE', url)).status, 404)
   await bob('PATCH', url, { weight_lb: 150 })
   assert.equal((await ann('GET', '/days')).body[0].weight_lb, 180.4)
 
@@ -237,8 +236,9 @@ test('days: partial updates merge, null clears, and users are separate', async (
   ] as const) {
     assert.equal((await ann('PATCH', path, payload)).status, 400, `${path} ${JSON.stringify(payload)}`)
   }
-  assert.equal((await ann('DELETE', url)).status, 204)
-  assert.equal((await ann('GET', '/days')).body.length, 1)
+  // Days can be edited but not deleted.
+  assert.equal((await ann('DELETE', url)).status, 404)
+  assert.equal((await ann('GET', '/days')).body.length, 2)
 })
 
 test('tags: create, color, attach, rename, delete, and keep private', async () => {

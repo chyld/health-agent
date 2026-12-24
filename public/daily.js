@@ -1,4 +1,4 @@
-import { $, api, confirmButton, el, onSubmit } from './common.js'
+import { $, api, el, onSubmit } from './common.js'
 import './topbar.js'
 
 const FIELDS = ['weight_lb', 'calories_in', 'calories_out']
@@ -14,19 +14,10 @@ function today() {
 
 const findDay = () => days.find((d) => d.date === date.value)
 
-const remove = confirmButton('Delete day', 'Delete day', $('.error', form), async () => {
-  const deleted = date.value
-  await api('DELETE', `/days/${deleted}`)
-  days = days.filter((d) => d.date !== deleted)
-  render()
-})
-$('.actions', form).append(remove)
-
 /** Fills the form with what's logged for the chosen date. */
 function fillForm() {
   const day = findDay()
   for (const field of FIELDS) form.elements[field].value = day?.[field] ?? ''
-  remove.hidden = !day
   $('.error', form).textContent = ''
 }
 

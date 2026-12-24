@@ -325,11 +325,6 @@ export async function buildApp(db: DB, options: { mediaDir: string; logger?: boo
       return db.prepare(`${DAY} AND date = ?`).get(req.user.id, date)
     })
 
-    api.delete<{ Params: { date: string } }>('/days/:date', async (req, reply) => {
-      const { changes } = db.prepare('DELETE FROM days WHERE user_id = ? AND date = ?').run(req.user.id, req.params.date)
-      return changes ? reply.code(204).send() : reply.code(404).send({ message: 'Nothing logged that day' })
-    })
-
     // Newest first. Pass ?before=<id of the last set you have> for the next page,
     // and ?exercise_id= for just one exercise.
     api.get<{ Querystring: { before?: string; exercise_id?: string } }>('/sets', async (req) => {
