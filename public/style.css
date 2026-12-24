@@ -49,7 +49,6 @@ nav a::before { content: ''; width: 1.15rem; height: 1.15rem; background: curren
 .nav-log { --icon: url(/icons/log.svg); }
 .nav-daily { --icon: url(/icons/daily.svg); }
 .nav-exercises { --icon: url(/icons/exercises.svg); }
-.nav-tables { --icon: url(/icons/tables.svg); }
 @media (max-width: 52rem) {
   body { padding-bottom: calc(4.25rem + env(safe-area-inset-bottom)); }
   main { padding-top: 1.5rem; }
@@ -223,11 +222,7 @@ th, td { padding: .6rem .8rem; text-align: left; white-space: nowrap; border-bot
 thead { background: color-mix(in srgb, var(--line) 35%, transparent); }
 tbody tr:last-child td { border-bottom: 0; }
 tbody tr:hover { background: color-mix(in srgb, var(--accent) 7%, transparent); }
-th small { display: block; font-weight: 400; color: var(--muted); }
-td { max-width: 24rem; overflow: hidden; text-overflow: ellipsis; }
 td.number { font-variant-numeric: tabular-nums; }
-td.null { color: var(--muted); }
-#tables td { font: .85rem/1.45 ui-monospace, monospace; }
 #days th, #days td { padding: .4rem .7rem; }
 #days td.number { font-weight: 700; }
 #days th:not(:first-child), #days td:not(:first-child) { text-align: right; }

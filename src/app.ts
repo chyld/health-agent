@@ -25,7 +25,6 @@ type SetFields = { reps?: number; weight_lb?: number; duration_seconds?: number;
 
 const COOKIE = 'exercise_session'
 const PAGE_SIZE = 200
-const TABLE_ROWS = 500
 
 const fieldsFor: Record<Kind, { required: (keyof SetFields)[]; optional: (keyof SetFields)[] }> = {
   weight_reps: { required: ['weight_lb', 'reps'], optional: [] },
@@ -101,7 +100,6 @@ export async function buildApp(db: DB, options: { mediaDir: string; logger?: boo
   app.get('/exercises/new', (_req, reply) => reply.sendFile('new-exercise.html'))
   app.get('/tags', (_req, reply) => reply.sendFile('tags.html'))
   app.get('/exercises/:ref', (_req, reply) => reply.sendFile('exercise.html'))
-  app.get('/tables', (_req, reply) => reply.sendFile('tables.html'))
 
   app.get('/api/session', async (req) => ({
     username: sessionUser(db, req.cookies[COOKIE])?.username ?? null,
@@ -330,24 +328,6 @@ export async function buildApp(db: DB, options: { mediaDir: string; logger?: boo
     api.delete<{ Params: { date: string } }>('/days/:date', async (req, reply) => {
       const { changes } = db.prepare('DELETE FROM days WHERE user_id = ? AND date = ?').run(req.user.id, req.params.date)
       return changes ? reply.code(204).send() : reply.code(404).send({ message: 'Nothing logged that day' })
-    })
-
-    // Raw rows for the /tables page. Only the user's own, and never users or sessions.
-    api.get('/tables', async (req) => {
-      const owned = {
-        days: 'user_id = ?',
-        exercises: 'user_id = ?',
-        media: 'exercise_id IN (SELECT id FROM exercises WHERE user_id = ?)',
-        tags: 'user_id = ?',
-        exercise_tags: 'exercise_id IN (SELECT id FROM exercises WHERE user_id = ?)',
-        sets: 'exercise_id IN (SELECT id FROM exercises WHERE user_id = ?)',
-      }
-      return Object.entries(owned).map(([table, where]) => ({
-        name: table,
-        columns: db.prepare('SELECT name, type FROM pragma_table_info(?)').all(table),
-        total: db.prepare(`SELECT count(*) AS n FROM ${table} WHERE ${where}`).get(req.user.id)!.n,
-        rows: db.prepare(`SELECT * FROM ${table} WHERE ${where} ORDER BY rowid DESC LIMIT ?`).all(req.user.id, TABLE_ROWS),
-      }))
     })
 
     // Newest first. Pass ?before=<id of the last set you have> for the next page,

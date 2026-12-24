@@ -46,7 +46,7 @@ test('data routes need a session, and expired sessions do not count', async () =
   const { app, db, as } = await setup()
   for (const [method, url] of [['GET', '/api/exercises'], ['POST', '/api/exercises'], ['GET', '/api/exercises/1'], ['PATCH', '/api/exercises/1'],
     ['GET', '/api/sets'], ['POST', '/api/sets'], ['DELETE', '/api/sets/1'],
-    ['GET', '/api/tables'], ['POST', '/api/exercises/1/media'], ['GET', '/api/tags'], ['POST', '/api/tags'], ['PATCH', '/api/tags/1'], ['DELETE', '/api/tags/1'],
+    ['POST', '/api/exercises/1/media'], ['GET', '/api/tags'], ['POST', '/api/tags'], ['PATCH', '/api/tags/1'], ['DELETE', '/api/tags/1'],
     ['GET', '/api/days'], ['PATCH', '/api/days/2026-01-01'], ['DELETE', '/api/days/2026-01-01'],
     ['GET', '/api/media/1'], ['DELETE', '/api/media/1']] as const) {
     assert.equal((await app.inject({ method, url })).statusCode, 401, `${method} ${url}`)
@@ -152,21 +152,6 @@ test('history is paged, newest first', async () => {
   assert.deepEqual([second.sets.length, second.more], [1, false])
 })
 
-test('tables shows raw rows for the logged-in user only', async () => {
-  const { as } = await setup()
-  const ann = await as('ann')
-  const bob = await as('bob')
-  const { id } = (await ann('POST', '/exercises', { name: 'Squat', kind: 'weight_reps' })).body
-  await ann('POST', '/sets', { exercise_id: id, weight_lb: 225, reps: 5 })
-
-  const tables = (await ann('GET', '/tables')).body
-  assert.deepEqual(tables.map((t: any) => [t.name, t.total, t.rows.length]), [['days', 0, 0], ['exercises', 1, 1], ['media', 0, 0],
-    ['tags', 0, 0], ['exercise_tags', 0, 0], ['sets', 1, 1]])
-  assert.equal(tables[5].rows[0].weight_lb, 225)
-  assert.deepEqual(tables[1].columns[0], { name: 'id', type: 'INTEGER' })
-  assert.deepEqual((await bob('GET', '/tables')).body.map((t: any) => t.total), [0, 0, 0, 0, 0, 0])
-})
-
 test('exercises have a description', async () => {
   const { as } = await setup()
   const ann = await as('ann')
@@ -212,7 +197,7 @@ test('media: upload, stream, list, delete, and keep private', async () => {
 
 test('pages are served', async () => {
   const { app } = await setup()
-  for (const url of ['/', '/daily', '/tags', '/exercises', '/exercises/new', '/exercises/squat-k7m2x9qf4t', '/tables']) {
+  for (const url of ['/', '/daily', '/tags', '/exercises', '/exercises/new', '/exercises/squat-k7m2x9qf4t']) {
     const res = await app.inject(url)
     assert.equal(res.statusCode, 200, url)
     assert.match(res.headers['content-type'] as string, /text\/html/)
