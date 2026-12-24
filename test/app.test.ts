@@ -211,7 +211,7 @@ test('pages are served', async () => {
   }
 })
 
-test('days: partial updates merge, null clears, and users are separate', async () => {
+test('days: blanks can be filled in, saved values are locked, and users are separate', async () => {
   const { as } = await setup()
   const ann = await as('ann')
   const bob = await as('bob')
@@ -219,10 +219,16 @@ test('days: partial updates merge, null clears, and users are separate', async (
   assert.deepEqual((await ann('PATCH', url, { weight_lb: 180.4 })).body,
     { date: '2026-12-23', weight_lb: 180.4, calories_in: null, calories_out: null })
   await ann('PATCH', url, { calories_in: 2200, calories_out: 0 })
-  assert.deepEqual((await ann('PATCH', url, { calories_in: null })).body,
-    { date: '2026-12-23', weight_lb: 180.4, calories_in: null, calories_out: 0 })
+  // One locked value refuses the whole request, and 0 counts as saved.
+  await ann('PATCH', '/days/2026-12-22', { weight_lb: 181 })
+  assert.equal((await ann('PATCH', '/days/2026-12-22', { weight_lb: 170, calories_in: 2000 })).status, 409)
+  assert.equal((await ann('PATCH', url, { calories_out: 5 })).status, 409)
+  assert.deepEqual((await ann('GET', '/days')).body, [
+    { date: '2026-12-23', weight_lb: 180.4, calories_in: 2200, calories_out: 0 },
+    { date: '2026-12-22', weight_lb: 181, calories_in: null, calories_out: null },
+  ])
   await ann('PATCH', '/days/2024-02-29', { calories_in: 1 })
-  assert.deepEqual((await ann('GET', '/days')).body.map((d: any) => d.date), ['2026-12-23', '2024-02-29'])
+  assert.deepEqual((await ann('GET', '/days')).body.map((d: any) => d.date), ['2026-12-23', '2026-12-22', '2024-02-29'])
 
   assert.deepEqual((await bob('GET', '/days')).body, [])
   await bob('PATCH', url, { weight_lb: 150 })
@@ -230,14 +236,14 @@ test('days: partial updates merge, null clears, and users are separate', async (
 
   for (const [path, payload] of [
     ['/days/2026-02-30', { weight_lb: 1 }], ['/days/today', { weight_lb: 1 }], ['/days/2026-01-01', {}],
-    [url, { weight_lb: null, calories_out: null }], [url, { weight_lb: 0 }], [url, { weight_lb: '180' }],
+    [url, { weight_lb: null }], [url, { weight_lb: 0 }], [url, { weight_lb: '180' }],
     [url, { calories_in: 1.5 }], [url, { calories_out: -1 }], [url, { steps: 1 }],
   ] as const) {
     assert.equal((await ann('PATCH', path, payload)).status, 400, `${path} ${JSON.stringify(payload)}`)
   }
-  // Days can be edited but not deleted.
+  // Days can't be deleted.
   assert.equal((await ann('DELETE', url)).status, 404)
-  assert.equal((await ann('GET', '/days')).body.length, 2)
+  assert.equal((await ann('GET', '/days')).body.length, 3)
 })
 
 test('tags: create, color, attach, rename, and keep private', async () => {

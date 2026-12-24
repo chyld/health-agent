@@ -290,20 +290,22 @@ export async function buildApp(db: DB, options: { mediaDir: string; logger?: boo
 
     api.get('/days', async (req) => db.prepare(`${DAY} ORDER BY date DESC`).all(req.user.id))
 
-    // Creates or updates a day. Fields left out are kept, and null clears one, so logging
-    // calories from one device can't wipe a weight logged from another.
+    // Creates a day or fills in its blanks, so weight can be logged in the morning and calories
+    // at night. A saved value can't be changed.
     api.patch<{ Params: { date: string }; Body: DayFields }>('/days/:date', body([], {
-      weight_lb: { type: 'number', nullable: true, exclusiveMinimum: 0, maximum: 2000 },
-      calories_in: { type: 'integer', nullable: true, minimum: 0, maximum: 100_000 },
-      calories_out: { type: 'integer', nullable: true, minimum: 0, maximum: 100_000 },
+      weight_lb: { type: 'number', exclusiveMinimum: 0, maximum: 2000 },
+      calories_in: { type: 'integer', minimum: 0, maximum: 100_000 },
+      calories_out: { type: 'integer', minimum: 0, maximum: 100_000 },
     }), async (req, reply) => {
       const { date } = req.params
       if (!isDate(date)) return reply.code(400).send({ message: 'Use a real date, like 2026-01-31' })
       const current = db.prepare(`${DAY} AND date = ?`).get(req.user.id, date) as DayFields | undefined
-      const { weight_lb = null, calories_in = null, calories_out = null } = { ...current, ...req.body }
-      if (weight_lb === null && calories_in === null && calories_out === null) {
-        return reply.code(400).send({ message: 'Enter at least one value' })
+      const fields = Object.keys(req.body) as (keyof DayFields)[]
+      if (!fields.length) return reply.code(400).send({ message: 'Enter at least one value' })
+      if (fields.some((f) => (current?.[f] ?? null) !== null)) {
+        return reply.code(409).send({ message: "That's already saved for this day and can't be changed. Reload to see it." })
       }
+      const { weight_lb = null, calories_in = null, calories_out = null } = { ...current, ...req.body }
       db.prepare(`
         INSERT INTO days (user_id, date, weight_lb, calories_in, calories_out) VALUES (?, ?, ?, ?, ?)
         ON CONFLICT (user_id, date) DO UPDATE SET

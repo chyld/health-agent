@@ -66,6 +66,8 @@ label { display: grid; gap: .3rem; font-size: .875rem; font-weight: 500; color: 
 input, select, textarea, button { font: inherit; color: var(--text); min-height: 2.9rem; border-radius: 10px; border: 1px solid var(--line); }
 input, select, textarea { width: 100%; padding: 0 .8rem; background: var(--field); font-weight: 400; transition: border-color .15s; }
 input:hover, select:hover, textarea:hover { border-color: var(--muted); }
+input:disabled { opacity: 1; color: var(--muted); background: transparent; border-style: dashed; cursor: not-allowed; }
+.hint { margin: 0; font-size: .875rem; color: var(--muted); }
 textarea { padding: .65rem .8rem; line-height: 1.45; resize: vertical; }
 input[type=file] { padding: .6rem .8rem; }
 input[type=number] { appearance: textfield; }
