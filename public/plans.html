@@ -39,14 +39,25 @@
         <p class="hint" id="no-match" hidden>No exercises match.</p>
         <button type="button" class="primary" id="done-choosing" hidden>Done choosing</button>
       </details>
-      <section class="step">
-        <h2>2. Put them on days</h2>
-        <p class="hint">Drag each one onto a day by its dot, or press it to pick its days.</p>
-        <ul id="chosen"></ul>
+      <details class="step" id="grouping">
+        <summary>2. Put them in groups <small id="group-count" role="status"></small></summary>
+        <p class="hint">Press exercises to pick them, then choose a group. Or drag one into a group by its dot.</p>
         <p class="hint" id="none-chosen">Nothing chosen yet.</p>
-        <div id="days-for" hidden></div>
+        <section class="bin" id="ungrouped" aria-label="Not in a group yet">
+          <h3 class="bin-head">Not in a group yet</h3>
+          <ul></ul>
+        </section>
+        <div id="plan-groups"></div>
+        <div class="bar" id="picked" hidden></div>
+      </details>
+      <section class="step">
+        <h2>3. Put the groups on days</h2>
+        <p class="hint">Drag each group onto a day, or press it to pick its days.</p>
+        <p class="hint" id="no-groups">No groups yet.</p>
+        <ul id="group-list"></ul>
+        <div class="bar" id="days-for" hidden></div>
       </section>
-      <p class="error" id="board-error" role="alert"></p>
+      <p class="error" id="planner-error" role="alert"></p>
       <div id="board"></div>
       <p class="hint">Drag up or down within a day to change the order, which every day shares. The Log page shows what's left today. Sets added for an earlier day don't complete that day's plan.</p>
     </div>

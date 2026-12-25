@@ -7,10 +7,11 @@ import type { Readable } from 'node:stream'
 import { addAgent, agentNamePattern, agentNameRule, listAgents } from './agents.ts'
 import { login, logout, SESSION_DAYS, sessionUser, type User } from './auth.ts'
 import { isUniqueViolation, type DB } from './db.ts'
+import { getGroups, saveGroups, type Groups } from './groups.ts'
 import { daySchema, fieldsFor, listCalendar, listDays, listNotes, listSets, logDay, logSets, MAX_NOTE, saveNote, setSchema, type DayFields, type Kind, type SetFields } from './log.ts'
 import { registerMcp } from './mcp.ts'
 import { MAX_MEDIA_BYTES, mediaTypes, removeMedia, saveMedia, TooLargeError } from './media.ts'
-import { getPlan, listPlans, savePlan, weekdays, type PlanItem } from './plan.ts'
+import { getPlan, listPlans, weekdays } from './plan.ts'
 import { newPublicId, publicIdFrom } from './public-id.ts'
 import { tags, type Tag } from './tags.ts'
 import { isTimeZone } from './timezone.ts'
@@ -272,13 +273,20 @@ export async function buildApp(db: DB, options: { mediaDir: string; logger?: boo
 
     api.get('/plans', async (req) => listPlans(db, req.user.id))
 
-    const planItem = {
-      type: 'object', additionalProperties: false, required: ['exercise_id', 'days'],
-      properties: { exercise_id: { type: 'integer' }, days: { type: 'array', items: { enum: weekdays }, minItems: 1, uniqueItems: true } },
+    // How the plan is arranged. Saving this is the only way to change the plan.
+    api.get('/groups', async (req) => getGroups(db, req.user.id))
+
+    const exerciseIds = { type: 'array', items: { type: 'integer' }, maxItems: 200, uniqueItems: true }
+    const group = {
+      type: 'object', additionalProperties: false, required: ['name', 'exercise_ids', 'days'],
+      properties: { name: { ...name, maxLength: 50 }, exercise_ids: exerciseIds, days: { type: 'array', items: { enum: weekdays }, uniqueItems: true } },
     }
-    const planSchema = { date: { type: 'string' }, exercises: { type: 'array', items: planItem, maxItems: 100 } }
-    api.put<{ Body: { date: string; exercises: PlanItem[] } }>('/plan', body(['date', 'exercises'], planSchema),
-      async (req) => savePlan(db, req.user.id, req.body.date, req.body.exercises))
+    api.put<{ Body: Groups & { date: string } }>('/groups', body(['date', 'groups', 'ungrouped'], {
+      date: { type: 'string' }, groups: { type: 'array', items: group, maxItems: 50 }, ungrouped: exerciseIds,
+    }), async (req, reply) => {
+      saveGroups(db, req.user.id, req.body.date, req.body)
+      return reply.code(204).send()
+    })
 
     api.get('/notes', async (req) => listNotes(db, req.user.id))
 

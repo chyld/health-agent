@@ -107,6 +107,14 @@ export const migrations = [
   );
   ALTER TABLE plans DROP COLUMN exercise_ids;
   `,
+  // How the user has arranged their current plan, which is worked out from it. See src/groups.ts.
+  `
+  CREATE TABLE plan_groups (
+    user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    groups TEXT NOT NULL, -- [{"name": "Legs", "exercise_ids": [1, 2], "days": ["mon", "fri"]}, ...], in order
+    ungrouped TEXT NOT NULL -- a JSON array of the exercises chosen but not in a group yet
+  ) STRICT;
+  `,
 ]
 
 export function openDb(path: string): DB {

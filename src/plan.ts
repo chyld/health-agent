@@ -1,12 +1,12 @@
 // The exercises a user plans to do on each day of the week, in order. The log page shows which are done today,
 // and the calendar marks the days when all of that day's were.
-import { transaction, type DB } from './db.ts'
+import type { DB } from './db.ts'
 import { checkDate, listCalendar, listNotes, LogError } from './log.ts'
 import type { Tag } from './tags.ts'
 import { localDates, todayIn } from './timezone.ts'
 
 export const weekdays = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'] as const
-type Weekday = typeof weekdays[number]
+export type Weekday = typeof weekdays[number]
 export type PlanItem = { exercise_id: number; days: Weekday[] }
 /** Includes hidden exercises, which come back if they're shown again. */
 export type Plan = { from_date: string; exercises: PlanItem[] }
@@ -23,22 +23,15 @@ export const getPlan = (db: DB, userId: number): PlanItem[] => listPlans(db, use
 /**
  * Replaces the plan from this date on, which is today where the user is. Earlier days keep
  * the plan they had. Saving again on the same day replaces that day's, so there's at most one a day.
+ * Run it in a transaction, with exercises that are the user's.
  */
-export function savePlan(db: DB, userId: number, date: string, items: PlanItem[]): PlanItem[] {
+export function savePlan(db: DB, userId: number, date: string, plan: PlanItem[]) {
   checkDate(date)
-  if (new Set(items.map((item) => item.exercise_id)).size < items.length) throw new LogError(400, 'An exercise can only be in the plan once')
-  const find = db.prepare('SELECT 1 FROM exercises WHERE id = ? AND user_id = ?')
-  if (!items.every((item) => find.get(item.exercise_id, userId))) throw new LogError(400, 'One of those exercises no longer exists')
-  // Always written the same way, so that plans can be compared.
-  const plan = items.map(({ exercise_id, days }) => ({ exercise_id, days: weekdays.filter((day) => days.includes(day)) }))
-  transaction(db, () => {
-    // There can be a later one if the user has just flown west. It would hide this one.
-    db.prepare('DELETE FROM plans WHERE user_id = ? AND from_date >= ?').run(userId, date)
-    // Changing it back on the same day is no change at all.
-    if (JSON.stringify(getPlan(db, userId)) === JSON.stringify(plan)) return
-    db.prepare('INSERT INTO plans (user_id, from_date, exercises) VALUES (?, ?, ?)').run(userId, date, JSON.stringify(plan))
-  })
-  return plan
+  // There can be a later one if the user has just flown west. It would hide this one.
+  db.prepare('DELETE FROM plans WHERE user_id = ? AND from_date >= ?').run(userId, date)
+  // Changing it back on the same day is no change at all.
+  if (JSON.stringify(getPlan(db, userId)) === JSON.stringify(plan)) return
+  db.prepare('INSERT INTO plans (user_id, from_date, exercises) VALUES (?, ?, ?)').run(userId, date, JSON.stringify(plan))
 }
 
 /**

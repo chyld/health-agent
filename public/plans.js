@@ -1,6 +1,6 @@
 import { $, api, el, exercisePath, tagChip, tagOf, weekdayName, weekdays } from './common.js'
 import './topbar.js'
-import { createBoard } from './week-board.js'
+import { createPlanner } from './planner.js'
 
 const formatDate = (value, daysBefore = 0) => {
   const [y, m, d] = value.split('-').map(Number)
@@ -27,12 +27,12 @@ function renderEarlier(plans, exercises) {
 }
 
 try {
-  const [plans, exercises] = await Promise.all([api('GET', '/plans'), api('GET', '/exercises')])
-  const plan = plans[0]?.exercises ?? []
-  const canPlan = plan.length > 0 || exercises.some((e) => !e.hidden_at)
+  const [plans, arrangement, exercises] = await Promise.all(['/plans', '/groups', '/exercises'].map((path) => api('GET', path)))
+  const canPlan = arrangement.groups.length > 0 || exercises.some((e) => !e.hidden_at)
   $('#empty').hidden = canPlan
   // The first change on a new day makes the plan until then an earlier one.
-  if (canPlan) createBoard({ exercises, plan, onSave: async () => renderEarlier(await api('GET', '/plans'), exercises) })
+  const refresh = () => api('GET', '/plans').then((plans) => renderEarlier(plans, exercises)).catch(() => {}) // the next change tries again
+  if (canPlan) createPlanner({ exercises, arrangement, onSave: refresh })
   renderEarlier(plans, exercises)
 } catch (err) {
   $('#page-error').textContent = err.message
