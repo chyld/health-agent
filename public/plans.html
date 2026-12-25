@@ -26,14 +26,17 @@
     <span class="error" id="logout-error" role="alert"></span>
   </header>
 
-  <main>
-    <div class="page-head">
-      <h1>Plans</h1>
-      <a class="button" href="/profile">Edit plan</a>
-    </div>
+  <main class="wide">
+    <h1>Weekly plan</h1>
+    <p class="hint" id="about" hidden>What you want to do on each day of the week. Drag an exercise by its dot to another day, or up and down to change the order, which every day shares. The Log page shows what's left today. Sets added for an earlier day don't complete that day's plan.</p>
     <p class="error" id="page-error" role="alert"></p>
-    <p id="empty" hidden>No plans yet. Press Edit plan to make one.</p>
-    <div id="plans"></div>
+    <p id="empty" hidden>No exercises to plan. <a href="/exercises">Add or show one</a> to get started.</p>
+    <p class="error" id="board-error" role="alert"></p>
+    <div id="board"></div>
+    <section id="earlier" hidden>
+      <h2>Earlier plans</h2>
+      <div id="plans"></div>
+    </section>
   </main>
 </body>
 </html>

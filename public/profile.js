@@ -1,5 +1,4 @@
 import { $, api, attempt, confirmButton, deviceTimeZone, el, formatTime, onSubmit, useTimeZone } from './common.js'
-import './plan.js'
 import { session } from './topbar.js'
 
 let agents = []
