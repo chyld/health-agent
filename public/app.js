@@ -129,39 +129,45 @@ onSubmit(setForm, async (data) => {
 
 // ---- Today's plan
 
-let plan = [] // like { exercise_id: 1, days: ['mon', 'fri'] }, in order
+let groups = [] // the plan's, like { name: 'Legs', exercise_ids: [1, 2], days: ['mon', 'fri'] }, in order
 let recentSets = [] // from around today, since set times are in UTC
 
 async function loadPlan() {
   const day = (offset) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10)
-  ;[plan, recentSets] = await Promise.all([api('GET', '/plan'), api('GET', `/calendar?from=${day(-2)}&before=${day(3)}`)])
+  ;[{ groups }, recentSets] = await Promise.all([api('GET', '/groups'), api('GET', `/calendar?from=${day(-2)}&before=${day(3)}`)])
 }
 
 function renderPlan() {
-  const visible = plan.map(({ exercise_id, days }) => ({ days, exercise: exercises.find((e) => e.id === exercise_id) }))
-    .filter(({ exercise }) => exercise && !exercise.hidden_at)
-  const planned = visible.filter(({ days }) => days.includes(weekdayOf(today()))).map(({ exercise }) => exercise)
+  const planned = groups.filter(({ days }) => days.length).map(({ name, days, exercise_ids }) =>
+    ({ name, days, exercises: exercise_ids.map((id) => exercises.find((e) => e.id === id)).filter((e) => e && !e.hidden_at) }))
+    .filter((group) => group.exercises.length)
+  const todays = planned.filter(({ days }) => days.includes(weekdayOf(today())))
   const todaysSets = recentSets.filter((s) => dateOf(s.performed_at) === today() && loggedSameDay(s))
-  let done = 0
-  $('#today-list').replaceChildren(...planned.map((exercise) => {
-    const count = todaysSets.filter((s) => s.exercise_id === exercise.id).length
-    if (count) done++
-    const button = el('button', { type: 'button', className: count ? 'done' : '' },
-      el('span', { className: 'check', ariaHidden: 'true' }, count ? '✓' : ''),
-      el('span', { className: 'name' }, exercise.name),
-      el('small', {}, count ? `${count} ${count === 1 ? 'set' : 'sets'}` : 'To do'))
-    button.addEventListener('click', () => {
-      choose(exercise)
-      setForm.scrollIntoView({ block: 'nearest' })
-      $('#set-fields input').focus()
-    })
-    return el('li', {}, button)
-  }))
-  $('#today-count').textContent = !planned.length ? 'Rest day' : done === planned.length ? 'All done!' : `${done} of ${planned.length} done`
+  const setCount = (exercise) => todaysSets.filter((s) => s.exercise_id === exercise.id).length
+  const progress = (list) => `${list.filter(setCount).length} of ${list.length}`
+
+  $('#today-list').replaceChildren(...todays.flatMap((group) => [
+    el('h3', {}, el('span', { className: 'name' }, group.name), el('small', {}, progress(group.exercises))),
+    el('ul', {}, ...group.exercises.map((exercise) => {
+      const count = setCount(exercise)
+      const button = el('button', { type: 'button', className: count ? 'done' : '' },
+        el('span', { className: 'check', ariaHidden: 'true' }, count ? '✓' : ''),
+        el('span', { className: 'name' }, exercise.name),
+        el('small', {}, count ? `${count} ${count === 1 ? 'set' : 'sets'}` : 'To do'))
+      button.addEventListener('click', () => {
+        choose(exercise)
+        setForm.scrollIntoView({ block: 'nearest' })
+        $('#set-fields input').focus()
+      })
+      return el('li', {}, button)
+    }))]))
+  // An exercise can be in two of today's groups, but only needs doing once.
+  const all = [...new Set(todays.flatMap((group) => group.exercises))]
+  $('#today-count').textContent = !all.length ? 'Rest day' : all.every(setCount) ? 'All done!' : `${progress(all)} done`
   // Only today's plan can be worked on, so it's out of the way while logging for another day.
   const otherDay = dateInput.value && dateInput.value !== today()
-  $('#today').hidden = otherDay || !visible.length
-  $('#no-plan').hidden = otherDay || visible.length > 0 || !exercises.some((e) => !e.hidden_at)
+  $('#today').hidden = otherDay || !planned.length
+  $('#no-plan').hidden = otherDay || planned.length > 0 || !exercises.some((e) => !e.hidden_at)
 }
 
 dateInput.addEventListener('change', renderPlan)

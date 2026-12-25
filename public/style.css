@@ -212,6 +212,10 @@ details[open] > summary::before { rotate: 45deg; }
 .today-head { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; padding: .8rem 1.15rem .5rem; }
 .today-head h2 { margin: 0; font-size: 1.1rem; }
 #today-count { color: var(--accent); font-weight: 700; }
+#today-list h3 { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; margin: 0; padding: .55rem 1.15rem; border-top: 1px solid var(--line);
+  background: var(--field); font-size: .875rem; font-weight: 700; }
+#today-list h3 .name { min-width: 0; overflow-wrap: anywhere; }
+#today-list h3 small { flex: none; font-size: .875rem; font-weight: 500; color: var(--muted); }
 #today-list li { padding: 0; border: 0; border-top: 1px solid var(--line); }
 #today-list button { display: flex; align-items: center; gap: .7rem; width: 100%; min-height: 2.75rem; padding: .3rem 1.15rem; border: 0; border-radius: 0; font-size: 1rem; text-align: left; }
 #today-list button:hover { background: color-mix(in srgb, var(--accent) 7%, transparent); }
