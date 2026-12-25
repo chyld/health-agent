@@ -4,7 +4,7 @@ export const $ = (selector, root = document) => root.querySelector(selector)
 
 export const kinds = {
   weight_reps: { label: 'Weight + reps', fields: ['weight_lb', 'reps'] },
-  reps: { label: 'Reps only', fields: ['reps', 'added_lb'] },
+  reps: { label: 'Reps only', fields: ['reps'] },
   duration: { label: 'Time', fields: ['minutes', 'seconds'] },
   distance_duration: { label: 'Distance + time', fields: ['distance_miles', 'minutes', 'seconds'] },
 }

@@ -4,7 +4,6 @@ import { loadUser, session } from './topbar.js'
 
 const inputs = {
   weight_lb: { label: 'Weight (lb)', step: 'any', required: true },
-  added_lb: { label: 'Added weight (lb)', step: 'any', placeholder: '0' },
   reps: { label: 'Reps', min: 1, required: true },
   distance_miles: { label: 'Miles', step: 'any', required: true },
   minutes: { label: 'Minutes', placeholder: '0' },
@@ -115,7 +114,6 @@ onSubmit(setForm, async (data) => {
   for (const name of ['reps', 'weight_lb', 'distance_miles']) {
     if (data.get(name)) body[name] = Number(data.get(name))
   }
-  if (data.get('added_lb')) body.weight_lb = Number(data.get('added_lb'))
   if (data.has('minutes')) {
     body.duration_seconds = Number(data.get('minutes')) * 60 + Number(data.get('seconds'))
     if (!body.duration_seconds) throw new Error('Enter a time')
