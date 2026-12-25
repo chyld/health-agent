@@ -125,35 +125,60 @@ details[open] > summary::before { rotate: 45deg; }
 .barbell .green { animation-delay: .36s; }
 @keyframes load { from { transform: translateX(var(--from)); opacity: 0; } }
 
-/* Plans page: a column for each day, or on narrow screens a row */
+/* Plans page: choose exercises, then put them on days */
+#planner { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+.step { padding: 1rem 1.15rem; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
+.step h2, .step summary { margin: 0; font-size: 1.1rem; font-weight: 700; }
+.step summary small { margin-left: auto; color: var(--accent); }
+.step > :not(:first-child) { margin-top: .75rem; }
+.step > h2 + .hint { margin-top: .1rem; }
+#choices, #chosen { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 11.5rem), 1fr)); gap: .4rem; }
+#choices:empty, #chosen:empty { display: none; }
+#choices { max-height: 17rem; overflow-y: auto; padding: 3px; margin-inline: -3px; }
+#choices li { padding: 0; border: 0; }
+#choices button { display: flex; align-items: center; gap: .55rem; width: 100%; height: 100%; min-height: 2.75rem; padding: .3rem .7rem; line-height: 1.2; text-align: left; }
+#choices [aria-pressed=true] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--panel)); }
+#choices [aria-pressed=true]::after { content: '✓'; margin-left: auto; color: var(--accent); font-weight: 900; }
+
+/* An exercise that can be dragged */
+.plan-item { position: relative; gap: 0; min-height: 2.9rem; padding: 0; background: var(--field); border: 1px solid var(--line); border-radius: 10px; cursor: grab; user-select: none; }
+.plan-item .name { flex: 1; padding: .35rem 0; font-size: .875rem; line-height: 1.25; font-weight: 600; text-align: left; overflow-wrap: break-word; }
+.plan-item small { font-weight: 500; }
+.plan-item button { align-self: stretch; min-height: 0; padding: 0; border: 0; background: none; }
+.plan-item .grip { flex: none; align-self: stretch; display: grid; place-items: center; width: 2.75rem; cursor: grab; touch-action: none; }
+.plan-item .remove { flex: none; min-width: 2.75rem; font-size: 1.15rem; color: var(--muted); }
+.plan-item .remove:hover, .plan-item .confirm { color: var(--error); }
+.plan-item .confirm { padding: 0 .5rem; font-size: .875rem; }
+.dragging { opacity: .35; }
+.ghost { position: fixed; z-index: 20; margin: 0; pointer-events: none; box-shadow: var(--shadow); border-color: var(--accent); }
+.before::after { content: ''; position: absolute; inset: calc(-.2rem - 2px) 0 auto; height: 3px; border-radius: 3px; background: var(--accent); }
+.unplaced { border-style: dashed; border-color: var(--muted); }
+.selected { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--panel)); }
+#days-for { display: grid; gap: .5rem; }
+@media (max-width: 60rem) {
+  /* Stays in view above the tab bar, however long the list is. */
+  #days-for { position: sticky; bottom: calc(4.5rem + env(safe-area-inset-bottom)); z-index: 5; margin-inline: -.5rem; padding: .6rem .5rem;
+    background: var(--panel); border: 1px solid var(--accent); border-radius: 10px; box-shadow: var(--shadow); }
+}
+.day-buttons { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .35rem; max-width: 34rem; }
+.day-buttons button { min-height: 2.75rem; padding: 0; font-size: .875rem; }
+.day-buttons [aria-pressed=true] { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+
+/* A column for each day, or on narrow screens a row */
 #board { display: grid; grid-template-columns: minmax(0, 1fr); gap: .6rem; }
-#board:empty { display: none; }
 #board > section { display: flex; flex-direction: column; gap: .4rem; padding: .6rem; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
 #board > .today { border-color: var(--accent); }
 #board > .over { background: color-mix(in srgb, var(--accent) 9%, var(--panel)); }
-#board h2 { display: flex; align-items: baseline; justify-content: space-between; gap: .5rem; margin: 0; padding: 0 .3rem; font-size: 1.05rem; font-weight: 800; }
-#board .today h2 { color: var(--accent); }
-#board h2 small { color: var(--muted); font-size: .85rem; font-weight: 500; }
+#board h3 { display: flex; align-items: baseline; justify-content: space-between; gap: .5rem; margin: 0; padding: 0 .3rem; font-size: 1.05rem; font-weight: 800; }
+#board .today h3 { color: var(--accent); }
+#board h3 small { color: var(--muted); font-size: .85rem; font-weight: 500; }
 #board ul { display: grid; grid-template-columns: minmax(0, 1fr); gap: .4rem; }
 #board ul:empty { display: none; }
-#board li { padding: 0; border: 0; }
-#board .plan-item { position: relative; gap: 0; min-height: 2.9rem; background: var(--field); border: 1px solid var(--line); border-radius: 10px; cursor: grab; user-select: none; }
-#board .plan-item .name { padding: .35rem 0; font-size: .875rem; line-height: 1.25; font-weight: 600; overflow-wrap: break-word; }
-#board .plan-item button { flex: none; align-self: stretch; min-height: 0; padding: 0; border: 0; background: none; }
-#board .grip { display: grid; place-items: center; width: 2.75rem; cursor: grab; touch-action: none; }
-#board .remove { width: 2.75rem; font-size: 1.15rem; color: var(--muted); }
-#board .remove:hover { color: var(--error); }
-#board .dragging { opacity: .35; }
-#board .ghost { position: fixed; z-index: 20; margin: 0; pointer-events: none; box-shadow: var(--shadow); border-color: var(--accent); }
-#board .before::after { content: ''; position: absolute; inset: calc(-.2rem - 2px) 0 auto; height: 3px; border-radius: 3px; background: var(--accent); }
-#board .add { min-height: 2.75rem; border-style: dashed; color: var(--muted); font-size: .875rem; }
-#board .choices { max-height: 18rem; overflow-y: auto; }
-#board .choices button { width: 100%; min-height: 2.75rem; padding: .3rem .6rem; line-height: 1.25; text-align: left; color: var(--accent); }
 @media (min-width: 60rem) {
   #board { grid-template-columns: repeat(7, minmax(0, 1fr)); }
-  #board > section { padding: .5rem; }
+  #board > section { min-height: 11rem; padding: .5rem; }
   #board .grip { width: 1.6rem; }
-  #board .remove { width: 1.6rem; }
+  #board .remove { min-width: 1.6rem; }
 }
 #earlier h2 { margin-top: 0; }
 #earlier > h2 { font-size: 1.1rem; }

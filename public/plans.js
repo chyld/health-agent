@@ -31,7 +31,6 @@ try {
   const plan = plans[0]?.exercises ?? []
   const canPlan = plan.length > 0 || exercises.some((e) => !e.hidden_at)
   $('#empty').hidden = canPlan
-  $('#about').hidden = !canPlan
   // The first change on a new day makes the plan until then an earlier one.
   if (canPlan) createBoard({ exercises, plan, onSave: async () => renderEarlier(await api('GET', '/plans'), exercises) })
   renderEarlier(plans, exercises)

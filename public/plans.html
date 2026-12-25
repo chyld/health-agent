@@ -28,11 +28,28 @@
 
   <main class="wide">
     <h1>Weekly plan</h1>
-    <p class="hint" id="about" hidden>What you want to do on each day of the week. Drag an exercise by its dot to another day, or up and down to change the order, which every day shares. The Log page shows what's left today. Sets added for an earlier day don't complete that day's plan.</p>
     <p class="error" id="page-error" role="alert"></p>
     <p id="empty" hidden>No exercises to plan. <a href="/exercises">Add or show one</a> to get started.</p>
-    <p class="error" id="board-error" role="alert"></p>
-    <div id="board"></div>
+    <div id="planner" hidden>
+      <details class="step" id="choose">
+        <summary>1. Choose exercises <small id="chosen-count" role="status"></small></summary>
+        <input id="search" type="search" aria-label="Search exercises" autocomplete="off">
+        <div class="tags" id="tag-filter" role="group" aria-label="Filter exercises by tag"></div>
+        <ul id="choices"></ul>
+        <p class="hint" id="no-match" hidden>No exercises match.</p>
+        <button type="button" class="primary" id="done-choosing" hidden>Done choosing</button>
+      </details>
+      <section class="step">
+        <h2>2. Put them on days</h2>
+        <p class="hint">Drag each one onto a day by its dot, or press it to pick its days.</p>
+        <ul id="chosen"></ul>
+        <p class="hint" id="none-chosen">Nothing chosen yet.</p>
+        <div id="days-for" hidden></div>
+      </section>
+      <p class="error" id="board-error" role="alert"></p>
+      <div id="board"></div>
+      <p class="hint">Drag up or down within a day to change the order, which every day shares. The Log page shows what's left today. Sets added for an earlier day don't complete that day's plan.</p>
+    </div>
     <section id="earlier" hidden>
       <h2>Earlier plans</h2>
       <div id="plans"></div>
