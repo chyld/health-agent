@@ -1,4 +1,4 @@
-// The exercises a user plans to do on each day of the week, in order. The log page shows which are done today,
+// The exercises a user plans to do on each day of the week, in order. The log page shows which are left today,
 // and the calendar marks the days when all of that day's were.
 import type { DB } from './db.ts'
 import { checkDate, listCalendar, listNotes, LogError } from './log.ts'

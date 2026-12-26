@@ -156,16 +156,13 @@ function renderPlan() {
   const todays = planned.filter(({ days }) => days.includes(weekdayOf(today())))
   const todaysSets = recentSets.filter((s) => dateOf(s.performed_at) === today() && loggedSameDay(s))
   const setCount = (exercise) => todaysSets.filter((s) => s.exercise_id === exercise.id).length
-  const progress = (list) => `${list.filter(setCount).length} of ${list.length}`
+  const progress = (list) => `${list.filter(setCount).length} of ${list.length} done`
 
-  $('#today-list').replaceChildren(...todays.flatMap((group) => [
+  // Only what's left. An exercise goes away once it has a set, and a group once all of its exercises do.
+  $('#today-list').replaceChildren(...todays.filter((group) => !group.exercises.every(setCount)).flatMap((group) => [
     el('h3', {}, el('span', { className: 'name' }, group.name), el('small', {}, progress(group.exercises))),
-    el('ul', {}, ...group.exercises.map((exercise) => {
-      const count = setCount(exercise)
-      const button = el('button', { type: 'button', className: count ? 'done' : '' },
-        el('span', { className: 'check', ariaHidden: 'true' }, count ? '✓' : ''),
-        el('span', { className: 'name' }, exercise.name),
-        el('small', {}, count ? `${count} ${count === 1 ? 'set' : 'sets'}` : 'To do'))
+    el('ul', {}, ...group.exercises.filter((exercise) => !setCount(exercise)).map((exercise) => {
+      const button = el('button', { type: 'button' }, el('span', { className: 'name' }, exercise.name))
       button.addEventListener('click', () => {
         choose(exercise)
         setForm.scrollIntoView({ block: 'nearest' })
@@ -175,7 +172,7 @@ function renderPlan() {
     }))]))
   // An exercise can be in two of today's groups, but only needs doing once.
   const all = [...new Set(todays.flatMap((group) => group.exercises))]
-  $('#today-count').textContent = !all.length ? 'Rest day' : all.every(setCount) ? 'All done!' : `${progress(all)} done`
+  $('#today-count').textContent = !all.length ? 'Rest day' : all.every(setCount) ? 'All done!' : progress(all)
   // Only today's plan can be worked on, so it's out of the way while logging for another day.
   const otherDay = dateInput.value && dateInput.value !== today()
   $('#today').hidden = otherDay || !planned.length

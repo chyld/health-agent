@@ -211,6 +211,7 @@ details[open] > summary::before { rotate: 45deg; }
 #today { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; }
 .today-head { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; padding: .8rem 1.15rem .5rem; }
 .today-head h2 { margin: 0; font-size: 1.1rem; }
+.today-head:has(+ :empty) { padding-bottom: .8rem; }
 #today-count { color: var(--accent); font-weight: 700; }
 #today-list h3 { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; margin: 0; padding: .55rem 1.15rem; border-top: 1px solid var(--line);
   background: var(--field); font-size: .875rem; font-weight: 700; }
@@ -220,9 +221,6 @@ details[open] > summary::before { rotate: 45deg; }
 #today-list button { display: flex; align-items: center; gap: .7rem; width: 100%; min-height: 2.75rem; padding: .3rem 1.15rem; border: 0; border-radius: 0; font-size: 1rem; text-align: left; }
 #today-list button:hover { background: color-mix(in srgb, var(--accent) 7%, transparent); }
 #today-list button:focus-visible { outline-offset: -2px; }
-#today-list .done .name { color: var(--muted); font-weight: 500; }
-.check { flex: none; display: grid; place-items: center; width: 1.4rem; height: 1.4rem; border: 2px solid var(--line); border-radius: 50%; font-size: .85rem; line-height: 1; font-weight: 900; }
-.done .check { border-color: var(--plate-green); background: var(--plate-green); color: #fff; }
 
 /* Last 7 days */
 #week { display: flex; align-items: end; justify-content: space-between; gap: 1.5rem; padding: 0 .25rem; }
