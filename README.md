@@ -1,4 +1,4 @@
-# Exercise tracker
+# Thrive
 
 A small web app for logging sets, body weight, calories and notes. One container: Node, Fastify and SQLite.
 

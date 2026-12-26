@@ -12,7 +12,7 @@ import { todayIn } from './timezone.ts'
 const REPEAT_WINDOW_MS = 5 * 60_000
 
 const instructions = (username: string) => `
-This is ${username}'s personal exercise log. Use it when they tell you about a workout, their body weight,
+This is Thrive, ${username}'s personal exercise log. Use it when they tell you about a workout, their body weight,
 their calories or a note for a day, or ask about past ones, their plan or their calendar.
 
 Saved sets and daily values are permanent. Nobody can edit or delete them, so:
@@ -50,7 +50,7 @@ const describeSet = (s: LoggedSet) => ({
 })
 
 function buildServer(db: DB, agent: Agent, log: FastifyInstance['log']): McpServer {
-  const server = new McpServer({ name: 'exercise-tracker', version: '1.0.0' }, { instructions: instructions(agent.username) })
+  const server = new McpServer({ name: 'thrive', version: '1.0.0' }, { instructions: instructions(agent.username) })
   const userId = agent.user_id
 
   function tool<Args>(name: string, description: string, inputSchema: object, readOnly: boolean, run: (args: Args) => unknown) {
