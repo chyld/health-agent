@@ -115,6 +115,10 @@ export const migrations = [
     ungrouped TEXT NOT NULL -- a JSON array of the exercises chosen but not in a group yet
   ) STRICT;
   `,
+  // An optional note on a set.
+  `
+  ALTER TABLE sets ADD COLUMN note TEXT;
+  `,
 ]
 
 export function openDb(path: string): DB {

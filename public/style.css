@@ -261,6 +261,10 @@ li button { font-size: .875rem; min-height: 2.5rem; padding: 0 .7rem; }
 #history > p, #no-days, #no-notes, #empty { margin: 0; padding: 1.5rem; text-align: center; color: var(--muted); border: 1.5px dashed var(--line); border-radius: var(--radius); }
 #older { width: 100%; margin-top: 1rem; }
 
+/* A set's note, in the form and in the history */
+#set-note textarea { display: block; margin-top: .6rem; }
+.set-note { display: block; margin-top: .15rem; font-size: .9rem; white-space: pre-wrap; }
+
 /* Photos and videos */
 #how-to-text { margin: .75rem 0; }
 #how-to-text, .description { white-space: pre-wrap; overflow-wrap: anywhere; }

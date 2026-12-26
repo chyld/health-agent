@@ -75,7 +75,7 @@ export function createHistory({ exerciseId, onChange = () => {} } = {}) {
     const when = [time, by([set.logged_by])].filter(Boolean).join(' ')
     const label = exerciseId ? [when]
       : [el('a', { href: exercisePath(set.exercise, set.exercise_public_id) }, set.exercise), el('small', {}, when)]
-    return el('li', {}, el('span', { className: 'name' }, ...label),
+    return el('li', {}, el('span', { className: 'name' }, ...label, ...(set.note ? [el('span', { className: 'set-note' }, set.note)] : [])),
       el('span', { className: 'value' }, describe(set)))
   }
 

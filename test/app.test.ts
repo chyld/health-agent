@@ -178,6 +178,18 @@ test('sets can be logged for another day', async () => {
   for (const date of ['2999-01-01', '2026-02-30', 'yesterday', '']) assert.equal((await post(1, date)).status, 400, date)
 })
 
+test('sets can have a note', async () => {
+  const { as } = await setup()
+  const ann = await as('ann')
+  const { id } = (await ann('POST', '/exercises', { name: 'Plank', kind: 'duration' })).body
+  const post = (note?: unknown) => ann('POST', '/sets', { exercise_id: id, duration_seconds: 60, note })
+  assert.equal((await post(' Shaky.\nHips dropped. ')).body.note, 'Shaky.\nHips dropped.')
+  assert.equal((await post()).body.note, null)
+  assert.equal((await post('  ')).body.note, null)
+  for (const note of ['x'.repeat(501), null, 5]) assert.equal((await post(note)).status, 400)
+  assert.deepEqual((await ann('GET', '/sets')).body.sets.map((s: any) => s.note), [null, null, 'Shaky.\nHips dropped.'])
+})
+
 test('history is paged, newest first', async () => {
   const { db, as } = await setup()
   const ann = await as('ann')

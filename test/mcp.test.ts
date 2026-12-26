@@ -118,6 +118,16 @@ test('a retried call is not saved twice', async () => {
   assert.equal(count(), before + 9)
 })
 
+test('logs a note with a set', async () => {
+  const { call } = await connect(grok)
+  const sets = [{ reps: 21, note: ' Knee sore ' }, { reps: 20 }]
+  const { saved } = (await call('log_sets', { exercise: 'Push-up', sets })).ok
+  assert.deepEqual(saved.map((s: any) => s.note), ['Knee sore', undefined])
+  assert.deepEqual((await call('recent_sets', { limit: 2 })).ok.map((s: any) => s.note), [undefined, 'Knee sore'])
+  // Sending them again to change a note would log the sets twice.
+  assert.match((await call('log_sets', { exercise: 'Push-up', sets: [{ reps: 21 }, { reps: 20 }] })).error!, /nothing was saved/)
+})
+
 test('logs a day once', async () => {
   const { call } = await connect(grok)
   assert.deepEqual((await call('log_day', { date: '2026-12-01', weight_lb: 180.5 })).ok.saved,

@@ -95,6 +95,14 @@ function renderHowTo() {
   $('#how-to-media').replaceChildren(...(exercise?.media ?? []).map((m, i) => mediaElement(exercise, m, i)))
 }
 
+const noteBox = $('#set-note')
+const noteInput = setForm.elements.note
+noteBox.addEventListener('toggle', () => {
+  // A folded note is still saved with the set, so say it's there.
+  $('summary', noteBox).textContent = !noteBox.open && noteInput.value.trim() ? 'Note added' : 'Add a note'
+  if (noteBox.open) noteInput.focus()
+})
+
 const dateInput = setForm.elements.date
 dateInput.value = dateInput.max = today()
 
@@ -118,7 +126,13 @@ onSubmit(setForm, async (data) => {
     body.duration_seconds = Number(data.get('minutes')) * 60 + Number(data.get('seconds'))
     if (!body.duration_seconds) throw new Error('Enter a time')
   }
+  const note = noteInput.value.trim()
+  if (note) body.note = note
   recentSets.push(await api('POST', '/sets', body))
+  // The numbers stay for the next set, but a note is only about this one.
+  noteInput.value = ''
+  noteBox.open = false
+  $('summary', noteBox).textContent = 'Add a note'
   renderPlan()
   const button = $('.primary', setForm)
   button.textContent = 'Logged'

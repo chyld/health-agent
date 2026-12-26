@@ -8,7 +8,7 @@ import { addAgent, agentNamePattern, agentNameRule, listAgents } from './agents.
 import { login, logout, SESSION_DAYS, sessionUser, type User } from './auth.ts'
 import { isUniqueViolation, type DB } from './db.ts'
 import { getGroups, saveGroups, type Groups } from './groups.ts'
-import { daySchema, fieldsFor, listCalendar, listDays, listNotes, listSets, logDay, logSets, MAX_NOTE, saveNote, setSchema, type DayFields, type Kind, type SetFields } from './log.ts'
+import { daySchema, fieldsFor, listCalendar, listDays, listNotes, listSets, logDay, logSets, MAX_NOTE, saveNote, setNoteSchema, setSchema, type DayFields, type Kind, type NewSet } from './log.ts'
 import { registerMcp } from './mcp.ts'
 import { MAX_MEDIA_BYTES, mediaTypes, removeMedia, saveMedia, TooLargeError } from './media.ts'
 import { getPlan, listPlans, weekdays } from './plan.ts'
@@ -309,8 +309,8 @@ export async function buildApp(db: DB, options: { mediaDir: string; logger?: boo
       async (req) => listCalendar(db, req.user.id, req.query.from, req.query.before))
 
     // Send a date only for sets done on another day.
-    api.post<{ Body: SetFields & { exercise_id: number; date?: string } }>('/sets',
-      body(['exercise_id'], { exercise_id: { type: 'integer' }, date: { type: 'string' }, ...setSchema }), async (req, reply) => {
+    api.post<{ Body: NewSet & { exercise_id: number; date?: string } }>('/sets',
+      body(['exercise_id'], { exercise_id: { type: 'integer' }, date: { type: 'string' }, note: setNoteSchema, ...setSchema }), async (req, reply) => {
         const { exercise_id, date, ...fields } = req.body
         return reply.code(201).send(logSets(db, req.user.id, exercise_id, [fields], { date })[0])
       })

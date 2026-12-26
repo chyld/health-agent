@@ -4,7 +4,7 @@ import { createMcpHandler, fromJsonSchema, McpServer } from '@modelcontextprotoc
 import type { FastifyInstance } from 'fastify'
 import { findAgent, type Agent } from './agents.ts'
 import type { DB } from './db.ts'
-import { addToNote, checkDate, daySchema, fieldsFor, listDays, listNotes, listSets, LogError, logDay, logSets, MAX_NOTE, setSchema, type DayFields, type Kind, type LoggedSet, type SetFields } from './log.ts'
+import { addToNote, checkDate, daySchema, fieldsFor, listDays, listNotes, listSets, LogError, logDay, logSets, MAX_NOTE, setNoteSchema, setSchema, type DayFields, type Kind, type LoggedSet, type NewSet, type SetFields } from './log.ts'
 import { calendarMonth, listPlans, weekdays } from './plan.ts'
 import { tags, type Tag } from './tags.ts'
 import { todayIn } from './timezone.ts'
@@ -30,7 +30,8 @@ The calendar tool tells you today's date there, which can differ from yours.
 Their plan is the exercises they want to do on each day of the week. A day's plan is completed by logging at least
 one set of each exercise planned for that weekday, on the day itself: sets added later don't count. They can only change the plan, tags and exercises in the app.
 
-Each day has one note. You can add to it, but not change or remove what's there. They can do that in the app.
+A set can have its own note, for what they say about that set. It's saved with the set, so it can't be added later.
+Each day also has one note, for the day as a whole. You can add to it, but not change or remove what's there. They can do that in the app.
 
 Units are pounds, miles and seconds. Convert from others, such as kilograms, and mention that you did.
 `.trim()
@@ -45,6 +46,7 @@ const withoutNames = <T extends { logged_by: unknown }>({ logged_by, ...entry }:
 const describeSet = (s: LoggedSet) => ({
   exercise: s.exercise, performed_at: s.performed_at,
   ...Object.fromEntries((Object.keys(setSchema) as (keyof SetFields)[]).filter((f) => s[f] !== null).map((f) => [f, s[f]])),
+  ...(s.note !== null && { note: s.note }),
 })
 
 function buildServer(db: DB, agent: Agent, log: FastifyInstance['log']): McpServer {
@@ -93,7 +95,7 @@ function buildServer(db: DB, agent: Agent, log: FastifyInstance['log']): McpServ
   }
   const dateSchema = { type: 'string', description: 'YYYY-MM-DD. Only for another day: leave it out for today.' }
 
-  /** Whether this agent just logged these same sets, as when a call is retried after a timeout. */
+  /** Whether this agent just logged these same sets, as when a call is retried after a timeout. Notes don't make them different. */
   function isRepeat(exerciseId: number, sets: SetFields[], date?: string) {
     const last = (db.prepare('SELECT * FROM sets WHERE exercise_id = ? ORDER BY id DESC LIMIT ?')
       .all(exerciseId, sets.length) as LoggedSet[]).reverse()
@@ -108,7 +110,7 @@ function buildServer(db: DB, agent: Agent, log: FastifyInstance['log']): McpServ
       name, description, tag, required_fields: fieldsFor[kind].required, optional_fields: fieldsFor[kind].optional,
     })))
 
-  tool<{ exercise: string; sets: SetFields[]; date?: string; repeat?: boolean }>('log_sets',
+  tool<{ exercise: string; sets: NewSet[]; date?: string; repeat?: boolean }>('log_sets',
     'Permanently saves one or more sets of one exercise, recorded as done now unless you send a date. Saves all of them or none.',
     object({
       exercise: exerciseName,
@@ -117,6 +119,7 @@ function buildServer(db: DB, agent: Agent, log: FastifyInstance['log']): McpServ
         items: object({
           ...setSchema,
           weight_lb: { ...setSchema.weight_lb, description: 'Pounds. For bodyweight exercises, only the added weight.' },
+          note: { ...setNoteSchema, description: "Only if they said something about this set, in the user's own words" },
         }),
       },
       date: dateSchema,

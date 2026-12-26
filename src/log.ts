@@ -4,12 +4,14 @@ import type { Tag } from './tags.ts'
 
 export type Kind = 'weight_reps' | 'reps' | 'duration' | 'distance_duration'
 export type SetFields = { reps?: number; weight_lb?: number; duration_seconds?: number; distance_miles?: number }
+/** A set to log. Any kind of exercise can have a note. */
+export type NewSet = SetFields & { note?: string }
 export type DayFields = { weight_lb?: number; calories_in?: number; calories_out?: number }
 /** performed_at is a UTC time, or just a date if the set was logged for another day. */
 export type LoggedSet = {
   id: number; exercise_id: number; exercise: string; exercise_public_id: string; kind: Kind; performed_at: string
   reps: number | null; weight_lb: number | null; duration_seconds: number | null; distance_miles: number | null
-  logged_by: string | null; created_at: string
+  note: string | null; logged_by: string | null; created_at: string
 }
 /** Everyone who added to an entry: agents' names, and null for the user. */
 type LoggedBy = (string | null)[]
@@ -28,6 +30,7 @@ export const setSchema = {
   duration_seconds: { type: 'integer', minimum: 1, maximum: 604_800 },
   distance_miles: { type: 'number', exclusiveMinimum: 0, maximum: 10_000 },
 }
+export const setNoteSchema = { type: 'string', maxLength: 500 }
 export const daySchema = {
   weight_lb: { type: 'number', exclusiveMinimum: 0, maximum: 2000 },
   calories_in: { type: 'integer', minimum: 0, maximum: 100_000 },
@@ -45,7 +48,7 @@ export class LogError extends Error {
 
 const SET = `
   SELECT sets.id, exercise_id, exercises.name AS exercise, public_id AS exercise_public_id, kind, performed_at,
-    reps, weight_lb, duration_seconds, distance_miles, logged_by, created_at
+    reps, weight_lb, duration_seconds, distance_miles, note, logged_by, created_at
   FROM sets JOIN exercises ON exercises.id = exercise_id WHERE user_id = ?`
 const DAY = 'SELECT date, weight_lb, calories_in, calories_out, logged_by FROM days WHERE user_id = ?'
 
@@ -78,7 +81,7 @@ export const listCalendar = (db: DB, userId: number, from: string, before: strin
  * Logs sets of one exercise, all or none. loggedBy is the agent's name, or null for the user.
  * Without a date, they were done now.
  */
-export function logSets(db: DB, userId: number, exerciseId: number, sets: SetFields[],
+export function logSets(db: DB, userId: number, exerciseId: number, sets: NewSet[],
   { date, loggedBy = null }: { date?: string; loggedBy?: string | null } = {}) {
   if (date !== undefined) checkDate(date)
   const exercise = db.prepare('SELECT kind, hidden_at FROM exercises WHERE id = ? AND user_id = ?').get(exerciseId, userId) as
@@ -87,7 +90,7 @@ export function logSets(db: DB, userId: number, exerciseId: number, sets: SetFie
   if (exercise.hidden_at) throw new LogError(409, 'That exercise is hidden')
 
   const { required, optional } = fieldsFor[exercise.kind]
-  for (const set of sets) {
+  for (const { note, ...set } of sets) {
     const missing = required.filter((f) => set[f] === undefined)
     const extra = (Object.keys(set) as (keyof SetFields)[]).filter((f) => ![...required, ...optional].includes(f))
     if (missing.length) throw new LogError(400, `Missing ${missing.join(', ')}`)
@@ -95,15 +98,15 @@ export function logSets(db: DB, userId: number, exerciseId: number, sets: SetFie
   }
 
   const insert = db.prepare(`
-    INSERT INTO sets (exercise_id, performed_at, reps, weight_lb, duration_seconds, distance_miles, logged_by, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO sets (exercise_id, performed_at, reps, weight_lb, duration_seconds, distance_miles, note, logged_by, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
   `)
   const now = new Date().toISOString()
   return transaction(db, () => sets.map((set) => {
     // For bodyweight exercises, no added weight is recorded as 0.
     const weight = set.weight_lb ?? (exercise.kind === 'reps' ? 0 : null)
     const { lastInsertRowid } = insert.run(exerciseId, date ?? now, set.reps ?? null, weight,
-      set.duration_seconds ?? null, set.distance_miles ?? null, loggedBy, now)
+      set.duration_seconds ?? null, set.distance_miles ?? null, set.note?.trim() || null, loggedBy, now)
     return db.prepare(`${SET} AND sets.id = ?`).get(userId, lastInsertRowid) as LoggedSet
   }))
 }
