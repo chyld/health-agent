@@ -74,7 +74,13 @@ function renderPicker() {
   }
 }
 
+/** Highlights the exercise in the form, if it's in today's plan. */
+function markChosen() {
+  for (const button of document.querySelectorAll('#today-list button')) button.ariaCurrent = button.dataset.id === exerciseSelect.value ? 'true' : null
+}
+
 function renderFields() {
+  markChosen()
   const exercise = exercises.find((e) => e.id === Number(exerciseSelect.value))
   $('#set-fields').replaceChildren(...(exercise ? kinds[exercise.kind].fields : []).map((name) => {
     const { label, ...props } = inputs[name]
@@ -162,7 +168,8 @@ function renderPlan() {
   $('#today-list').replaceChildren(...todays.filter((group) => !group.exercises.every(setCount)).flatMap((group) => [
     el('h3', {}, el('span', { className: 'name' }, group.name), el('small', {}, progress(group.exercises))),
     el('ul', {}, ...group.exercises.filter((exercise) => !setCount(exercise)).map((exercise) => {
-      const button = el('button', { type: 'button' }, el('span', { className: 'name' }, exercise.name))
+      const button = el('button', { type: 'button' }, el('span', { className: 'name' }, exercise.name), el('span', { className: 'log' }, 'Log'))
+      button.dataset.id = exercise.id
       button.addEventListener('click', () => {
         choose(exercise)
         setForm.scrollIntoView({ block: 'nearest' })
@@ -170,6 +177,7 @@ function renderPlan() {
       })
       return el('li', {}, button)
     }))]))
+  markChosen()
   // An exercise can be in two of today's groups, but only needs doing once.
   const all = [...new Set(todays.flatMap((group) => group.exercises))]
   $('#today-count').textContent = !all.length ? 'Rest day' : all.every(setCount) ? 'All done!' : progress(all)
