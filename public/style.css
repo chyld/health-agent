@@ -111,19 +111,7 @@ details[open] > summary::before { rotate: 45deg; }
 /* Login */
 #login-view { max-width: 24rem; padding-top: 12vh; }
 #login-view h1 { text-align: center; }
-.barbell { width: 100%; }
-.barbell .bar { fill: light-dark(#8b95a1, #6b7683); }
-.barbell .red { fill: var(--plate-red); }
-.barbell .blue { fill: var(--plate-blue); }
-.barbell .yellow { fill: var(--plate-yellow); }
-.barbell .green { fill: var(--plate-green); }
-.barbell g rect { animation: load .45s cubic-bezier(.2, .9, .3, 1.15) backwards; }
-.barbell .left { --from: -90px; }
-.barbell .right { --from: 90px; }
-.barbell .blue { animation-delay: .12s; }
-.barbell .yellow { animation-delay: .24s; }
-.barbell .green { animation-delay: .36s; }
-@keyframes load { from { transform: translateX(var(--from)); opacity: 0; } }
+.logo { width: 7rem; margin: 0 auto; }
 
 /* Plans page: choose exercises, put them in groups, and put the groups on days */
 #planner { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
