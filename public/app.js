@@ -135,7 +135,8 @@ onSubmit(setForm, async (data) => {
   const note = noteInput.value.trim()
   if (note) body.note = note
   recentSets.push(await api('POST', '/sets', body))
-  // The numbers stay for the next set, but a note is only about this one.
+  // Ready for the next set. The exercise and date stay, since it's often another one of the same.
+  renderFields()
   noteInput.value = ''
   noteBox.open = false
   $('summary', noteBox).textContent = 'Add a note'
