@@ -43,6 +43,7 @@ test('plans from before they had days are for every day', () => {
   old.close()
   const db = openDb(path)
   const days = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']
+  assert.deepEqual(db.prepare('SELECT activities FROM plans').all().map((p) => p.activities), ['[]', '[]'])
   assert.deepEqual(db.prepare('SELECT exercises FROM plans ORDER BY from_date').all().map((p) => JSON.parse(p.exercises as string)),
     [[{ exercise_id: 7, days }, { exercise_id: 3, days }], []])
   db.close()

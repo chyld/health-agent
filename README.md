@@ -1,6 +1,6 @@
 # Thrive
 
-A small web app for logging sets, body weight, calories and notes. One container: Node, Fastify and SQLite.
+A small web app for logging sets, body weight, calories, temporary activities and notes. One container: Node, Fastify and SQLite.
 
     ./start
     docker compose exec app user add yourname
@@ -43,7 +43,7 @@ Exercises can have one tag each, from a fixed list in `src/tags.ts`.
 
 ## Agents
 
-AI agents can log sets, daily values and notes, and read your exercises, tags, plans, history and calendar,
+AI agents can log sets, daily values, activities and notes, and read your exercises, activities, tags, plans, history and calendar,
 through the MCP server at `/mcp`. They go by your time zone, which is taken
 from your browser unless you pick one on your profile page. Give each agent its own token, on your
 profile page (click your username) or from the command line:

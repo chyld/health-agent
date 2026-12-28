@@ -10,15 +10,18 @@ let month = thisMonth()
 
 const dot = (tag) => el('span', { className: `dot ${tag ? `tag-${tag.color}` : ''}` })
 
-/** Whether every exercise planned for that weekday was logged, on the day itself. Agents get the same rule from src/plan.ts. */
-function planCompleted(date, sets, plans, exercises) {
+/** Whether every exercise and activity planned for that weekday was logged, on the day itself. Agents get the same rule from src/plan.ts. */
+function planCompleted(date, sets, done, plans, exercises) {
   const plan = plans.find((p) => p.from_date <= asText(date)) // newest first
   // Hidden exercises can't be logged, so they don't count from the day they were hidden.
-  const needed = (plan?.exercises ?? []).filter((item) => item.days.includes(weekdayOf(asText(date)))).map((item) => item.exercise_id).filter((id) => {
+  const isPlanned = (item) => item.days.includes(weekdayOf(asText(date)))
+  const needed = (plan?.exercises ?? []).filter(isPlanned).map((item) => item.exercise_id).filter((id) => {
     const hiddenAt = exercises.find((e) => e.id === id)?.hidden_at
     return !hiddenAt || dateOf(hiddenAt) > asText(date)
   })
-  return needed.length > 0 && needed.every((id) => sets.some((s) => s.exercise_id === id && loggedSameDay(s)))
+  const activities = (plan?.activities ?? []).filter(isPlanned)
+  return needed.length + activities.length > 0 && needed.every((id) => sets.some((s) => s.exercise_id === id && loggedSameDay(s))) &&
+    activities.every((item) => done.some((d) => d.activity_id === item.activity_id && d.date === asText(date) && dateOf(d.created_at) === d.date))
 }
 
 function dayCell(date, sets, note, completed) {
@@ -33,12 +36,12 @@ function dayCell(date, sets, note, completed) {
     el('div', { className: 'dots', ariaHidden: 'true' }, ...dots))
 }
 
-function render({ sets = [], notes = [], plans = [], exercises = [] } = {}) {
+function render({ sets = [], done = [], notes = [], plans = [], exercises = [] } = {}) {
   const byDay = Map.groupBy(sets, (set) => dateOf(set.performed_at))
   const count = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate()
   const cells = Array.from({ length: count }, (_, i) => addDays(month, i)).map((date) => {
     const daySets = byDay.get(asText(date)) ?? []
-    return dayCell(date, daySets, notes.find((n) => n.date === asText(date)), planCompleted(date, daySets, plans, exercises))
+    return dayCell(date, daySets, notes.find((n) => n.date === asText(date)), planCompleted(date, daySets, done, plans, exercises))
   })
   cells[0].style.gridColumnStart = month.getDay() + 1
   $('#days-grid').replaceChildren(...cells)
@@ -54,9 +57,9 @@ async function show(date) {
   const nextMonth = new Date(month.getFullYear(), month.getMonth() + 1, 1)
   const query = new URLSearchParams({ from: asText(addDays(month, -1)), before: asText(addDays(nextMonth, 2)) })
   try {
-    const [sets, notes, plans, exercises] = await Promise.all(
-      [`/calendar?${query}`, '/notes', '/plans', '/exercises'].map((path) => api('GET', path)))
-    if (month === date) render({ sets, notes, plans, exercises }) // unless another month was picked meanwhile
+    const [sets, done, notes, plans, exercises] = await Promise.all(
+      [`/calendar?${query}`, `/activity-log?from=${asText(month)}`, '/notes', '/plans', '/exercises'].map((path) => api('GET', path)))
+    if (month === date) render({ sets, done, notes, plans, exercises }) // unless another month was picked meanwhile
   } catch (err) {
     if (month === date) $('#page-error').textContent = err.message
   }

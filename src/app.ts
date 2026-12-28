@@ -4,11 +4,12 @@ import fastifyStatic from '@fastify/static'
 import Fastify, { type FastifyInstance, type FastifyReply } from 'fastify'
 import { join } from 'node:path'
 import type { Readable } from 'node:stream'
+import { addActivity, changeActivity, listActivities } from './activities.ts'
 import { addAgent, agentNamePattern, agentNameRule, listAgents } from './agents.ts'
 import { login, logout, SESSION_DAYS, sessionUser, type User } from './auth.ts'
 import { isUniqueViolation, type DB } from './db.ts'
 import { getGroups, saveGroups, type Groups } from './groups.ts'
-import { daySchema, fieldsFor, listCalendar, listDays, listNotes, listSets, logDay, logSets, MAX_NOTE, saveNote, setNoteSchema, setSchema, type DayFields, type Kind, type NewSet } from './log.ts'
+import { daySchema, fieldsFor, listCalendar, listDays, listDone, listNotes, listSets, logDay, logSets, markDone, MAX_NOTE, saveNote, setNoteSchema, setSchema, undoDone, type DayFields, type Kind, type NewSet } from './log.ts'
 import { registerMcp } from './mcp.ts'
 import { MAX_MEDIA_BYTES, mediaTypes, removeMedia, saveMedia, TooLargeError } from './media.ts'
 import { getPlan, listPlans, weekdays } from './plan.ts'
@@ -85,6 +86,7 @@ export async function buildApp(db: DB, options: { mediaDir: string; logger?: boo
 
   app.get('/daily', (_req, reply) => reply.sendFile('daily.html'))
   app.get('/calendar', (_req, reply) => reply.sendFile('calendar.html'))
+  app.get('/activities', (_req, reply) => reply.sendFile('activities.html'))
   app.get('/exercises', (_req, reply) => reply.sendFile('exercises.html'))
   app.get('/exercises/new', (_req, reply) => reply.sendFile('new-exercise.html'))
   app.get('/history', (_req, reply) => reply.sendFile('history.html'))
@@ -269,7 +271,7 @@ export async function buildApp(db: DB, options: { mediaDir: string; logger?: boo
     api.patch<{ Params: { date: string }; Body: DayFields }>('/days/:date', body([], daySchema),
       async (req) => logDay(db, req.user.id, req.params.date, req.body))
 
-    api.get('/plan', async (req) => getPlan(db, req.user.id))
+    api.get('/plan', async (req) => getPlan(db, req.user.id).exercises)
 
     api.get('/plans', async (req) => listPlans(db, req.user.id))
 
@@ -277,14 +279,54 @@ export async function buildApp(db: DB, options: { mediaDir: string; logger?: boo
     api.get('/groups', async (req) => getGroups(db, req.user.id))
 
     const exerciseIds = { type: 'array', items: { type: 'integer' }, maxItems: 200, uniqueItems: true }
+    const days = { type: 'array', items: { enum: weekdays }, uniqueItems: true }
+    const plannedActivity = { type: 'object', additionalProperties: false, required: ['activity_id', 'days'], properties: { activity_id: { type: 'integer' }, days } }
     const group = {
       type: 'object', additionalProperties: false, required: ['name', 'exercise_ids', 'days'],
-      properties: { name: { ...name, maxLength: 50 }, exercise_ids: exerciseIds, days: { type: 'array', items: { enum: weekdays }, uniqueItems: true } },
+      properties: { name: { ...name, maxLength: 50 }, exercise_ids: exerciseIds, days },
     }
-    api.put<{ Body: Groups & { date: string } }>('/groups', body(['date', 'groups', 'ungrouped'], {
+    api.put<{ Body: Omit<Groups, 'activities'> & Partial<Groups> & { date: string } }>('/groups', body(['date', 'groups', 'ungrouped'], {
       date: { type: 'string' }, groups: { type: 'array', items: group, maxItems: 50 }, ungrouped: exerciseIds,
+      activities: { type: 'array', items: plannedActivity, maxItems: 200 },
     }), async (req, reply) => {
       saveGroups(db, req.user.id, req.body.date, req.body)
+      return reply.code(204).send()
+    })
+
+    const activityError = (err: unknown, reply: FastifyReply) => {
+      if (isUniqueViolation(err)) return reply.code(409).send({ message: 'You already have an activity with that name (it may be archived)' })
+      throw err
+    }
+
+    api.get('/activities', async (req) => listActivities(db, req.user.id))
+
+    api.post<{ Body: { name: string; description?: string } }>('/activities', body(['name'], { name, description }), async (req, reply) => {
+      try {
+        return reply.code(201).send(addActivity(db, req.user.id, tidy(req.body.name), req.body.description?.trim() ?? ''))
+      } catch (err) {
+        return activityError(err, reply)
+      }
+    })
+
+    // Archiving one that's in the plan needs the date, since it's taken off from that day on.
+    api.patch<{ Params: { id: string }; Body: { name?: string; description?: string; archived?: boolean; date?: string } }>('/activities/:id',
+      body([], { name, description, archived: { type: 'boolean' }, date: { type: 'string' } }), async (req, reply) => {
+        const { name, description, ...rest } = req.body
+        try {
+          return changeActivity(db, req.user.id, Number(req.params.id), { name: name && tidy(name), description: description?.trim(), ...rest })
+        } catch (err) {
+          return activityError(err, reply)
+        }
+      })
+
+    // The days activities were done on, newest first.
+    api.get<{ Querystring: { from?: string } }>('/activity-log', async (req) => listDone(db, req.user.id, { from: req.query.from }))
+
+    api.put<{ Params: { id: string; date: string } }>('/activities/:id/done/:date',
+      async (req) => markDone(db, req.user.id, Number(req.params.id), req.params.date).done)
+
+    api.delete<{ Params: { id: string; date: string } }>('/activities/:id/done/:date', async (req, reply) => {
+      undoDone(db, req.user.id, Number(req.params.id), req.params.date, req.user.timezone ?? 'UTC')
       return reply.code(204).send()
     })
 

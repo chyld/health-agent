@@ -2,10 +2,11 @@
 import { toNodeHandler } from '@modelcontextprotocol/node'
 import { createMcpHandler, fromJsonSchema, McpServer } from '@modelcontextprotocol/server'
 import type { FastifyInstance } from 'fastify'
+import { listActivities } from './activities.ts'
 import { findAgent, type Agent } from './agents.ts'
 import type { DB } from './db.ts'
-import { addToNote, checkDate, daySchema, fieldsFor, listDays, listNotes, listSets, LogError, logDay, logSets, MAX_NOTE, setNoteSchema, setSchema, type DayFields, type Kind, type LoggedSet, type NewSet, type SetFields } from './log.ts'
-import { calendarMonth, listPlans, weekdays } from './plan.ts'
+import { addToNote, checkDate, daySchema, fieldsFor, listDays, listDone, listNotes, listSets, LogError, logDay, logSets, markDone, MAX_NOTE, setNoteSchema, setSchema, type DayFields, type Done, type Kind, type LoggedSet, type NewSet, type SetFields } from './log.ts'
+import { calendarMonth, listPlans, weekdays, type Weekday } from './plan.ts'
 import { tags, type Tag } from './tags.ts'
 import { todayIn } from './timezone.ts'
 
@@ -13,9 +14,9 @@ const REPEAT_WINDOW_MS = 5 * 60_000
 
 const instructions = (username: string) => `
 This is Thrive, ${username}'s personal exercise log. Use it when they tell you about a workout, their body weight,
-their calories or a note for a day, or ask about past ones, their plan or their calendar.
+their calories, an activity they did or a note for a day, or ask about past ones, their plan or their calendar.
 
-Saved sets and daily values are permanent. Nobody can edit or delete them, so:
+Saved sets and daily values are permanent. Nobody can edit or delete them, and you can't undo an activity marked done, so:
 - Never guess. If a number, a unit, the exercise or the day is missing or unclear, ask before saving.
 - If what they said is complete and clear, save it without asking again.
 - Afterwards, tell them exactly what was saved, using the tool's result.
@@ -24,11 +25,16 @@ To log a workout: call list_exercises, match what they said to one of those exer
 with its exact name. "Three sets of 8 at 135" is three separate sets. You can't create exercises. If nothing
 matches, say so and ask them to add it in the app.
 
+Activities are temporary things to do, such as something a doctor asked for. They aren't exercises and have no
+numbers: they're only done or not, once a day. Call list_activities to match what they said to one, then log_activity.
+You can't create or archive them.
+
 Everything is recorded for today, where they are, unless you send a date. Only send one if they mean another day.
 The calendar tool tells you today's date there, which can differ from yours.
 
-Their plan is the exercises they want to do on each day of the week. A day's plan is completed by logging at least
-one set of each exercise planned for that weekday, on the day itself: sets added later don't count. They can only change the plan, tags and exercises in the app.
+Their plan is the exercises and activities they want to do on each day of the week. A day's plan is completed by logging
+at least one set of each exercise planned for that weekday, and doing each activity, on the day itself: what's added later
+doesn't count. They can only change the plan, tags, exercises and activities in the app.
 
 A set can have its own note, for what they say about that set. It's saved with the set, so it can't be added later.
 Each day also has one note, for the day as a whole. You can add to it, but not change or remove what's there. They can do that in the app.
@@ -48,6 +54,9 @@ const describeSet = (s: LoggedSet) => ({
   ...Object.fromEntries((Object.keys(setSchema) as (keyof SetFields)[]).filter((f) => s[f] !== null).map((f) => [f, s[f]])),
   ...(s.note !== null && { note: s.note }),
 })
+
+const describeDays = (days: Weekday[]) => (days.length === weekdays.length ? 'every day' : days)
+const describeDone = ({ activity, date }: Done) => ({ activity, date })
 
 function buildServer(db: DB, agent: Agent, log: FastifyInstance['log']): McpServer {
   const server = new McpServer({ name: 'thrive', version: '1.0.0' }, { instructions: instructions(agent.username) })
@@ -79,6 +88,8 @@ function buildServer(db: DB, agent: Agent, log: FastifyInstance['log']): McpServ
     if (!found) throw new LogError(404, `No exercise named "${name}". Available: ${all.map((e) => e.name).join(', ') || 'none yet'}`)
     return found
   }
+
+  const activities = () => listActivities(db, userId).filter((a) => !a.archived_at)
 
   function timeZone(): string {
     if (agent.timezone) return agent.timezone
@@ -151,6 +162,19 @@ function buildServer(db: DB, agent: Agent, log: FastifyInstance['log']): McpServ
       text: { type: 'string', maxLength: MAX_NOTE, description: "The note, in the user's own words" },
     }, ['text']), false, ({ date, text }) => ({ saved: withoutNames(addToNote(db, userId, dayFor(date), text, agent.name)) }))
 
+  tool('list_activities', "Lists the user's current activities, with the weekdays each is planned for. Call this before log_activity.",
+    object({}), true, () => activities().map(({ name, description, days }) => ({ name, description, days: describeDays(days) })))
+
+  tool<{ activity: string; date?: string }>('log_activity', "Marks an activity as done for a day. If it already was, nothing changes.",
+    object({ activity: { type: 'string', description: 'Exact name from list_activities' }, date: dateSchema }, ['activity']), false,
+    ({ activity: name, date }) => {
+      const all = activities()
+      const found = all.find((a) => a.name.toLowerCase() === name.trim().toLowerCase())
+      if (!found) throw new LogError(404, `No activity named "${name}". Available: ${all.map((a) => a.name).join(', ') || 'none'}`)
+      const { done, isNew } = markDone(db, userId, found.id, dayFor(date), agent.name)
+      return { [isNew ? 'saved' : 'already_done']: describeDone(done) }
+    })
+
   tool<{ exercise?: string; limit?: number }>('recent_sets', 'Lists logged sets, newest first. Times are in UTC. Sets logged for another day have only a date.',
     object({ exercise: { ...exerciseName, description: 'Only this exercise. Exact name from list_exercises.' }, limit: limit(30) }), true,
     ({ exercise, limit = 30 }) =>
@@ -162,13 +186,19 @@ function buildServer(db: DB, agent: Agent, log: FastifyInstance['log']): McpServ
   tool<{ limit?: number }>('recent_notes', 'Lists the notes for each day, newest first.',
     object({ limit: limit(14) }), true, ({ limit = 14 }) => listNotes(db, userId, limit).map(withoutNames))
 
-  tool('list_plans', 'Lists the plans, newest first, with the weekdays for each exercise. The first is the current one. Each applied from its date until the next one.',
+  tool<{ limit?: number }>('recent_activities', 'Lists the activities that were done, and on which day, newest first.',
+    object({ limit: limit(30) }), true, ({ limit = 30 }) => listDone(db, userId, { limit }).map(describeDone))
+
+  tool('list_plans', 'Lists the plans, newest first, with the weekdays for each exercise, and for each activity if there are any. The first is the current one. Each applied from its date until the next one.',
     object({}), true, () => {
       const names = new Map(db.prepare('SELECT id, name, hidden_at FROM exercises WHERE user_id = ?').all(userId)
         .map((e) => [e.id, e.hidden_at ? `${e.name} (hidden)` : e.name]))
-      return listPlans(db, userId).map(({ from_date, exercises }, i) =>
-        ({ from_date, current: i === 0, 
-          exercises: exercises.map(({ exercise_id, days }) => ({ exercise: names.get(exercise_id), days: days.length === weekdays.length ? 'every day' : days })) }))
+      const activityNames = new Map(listActivities(db, userId).map((a) => [a.id, a.archived_at ? `${a.name} (archived)` : a.name]))
+      return listPlans(db, userId).map(({ from_date, exercises, activities }, i) => ({
+        from_date, current: i === 0,
+        exercises: exercises.map(({ exercise_id, days }) => ({ exercise: names.get(exercise_id), days: describeDays(days) })),
+        ...(activities.length && { activities: activities.map(({ activity_id, days }) => ({ activity: activityNames.get(activity_id), days: describeDays(days) })) }),
+      }))
     })
 
   tool('list_tags', 'Lists the tags and the exercises with each one. An exercise has one tag at most.', object({}), true, () => {
@@ -177,7 +207,7 @@ function buildServer(db: DB, agent: Agent, log: FastifyInstance['log']): McpServ
   })
 
   tool<{ month?: string }>('calendar',
-    "Shows a month by day: how many sets of each exercise, whether that day's plan was completed, and its note. rest_day means nothing was planned. If the plan wasn't completed, plan_not_logged lists what's missing (for today, what's left), and plan_logged_too_late lists what was only added on a later day, which doesn't count. Days with no sets or note are left out, except today.",
+    "Shows a month by day: how many sets of each exercise, any activities done, whether that day's plan was completed, and its note. rest_day means nothing was planned. If the plan wasn't completed, plan_not_logged lists what's missing (for today, what's left), and plan_logged_too_late lists what was only added on a later day, which doesn't count. Days with no sets, activities or note are left out, except today.",
     object({
       month: { type: 'string', description: 'YYYY-MM. Leave it out for this month.' },
     }), true, ({ month }) => calendarMonth(db, userId, timeZone(), month))

@@ -1,4 +1,4 @@
-import { $, api, asDate, asText, dateOf, el, today } from './common.js'
+import { $, api, asDate, asText, attempt, dateOf, el, formatTime, today } from './common.js'
 import { by, createHistory } from './history.js'
 import './topbar.js'
 
@@ -71,6 +71,28 @@ async function loadDays() {
   $('#no-days').hidden = days.length > 0
 }
 
+// ---- Activities done
+
+async function loadActivity() {
+  const entries = await api('GET', '/activity-log') // newest first
+  const byDay = [...Map.groupBy(entries, (entry) => entry.date)]
+  $('#activity').replaceChildren(...byDay.flatMap(([date, list]) =>
+    [el('h2', {}, date === today() ? 'Today' : formatDate(date)), el('ul', {}, ...list.map(activityRow))]))
+  $('#no-activity').hidden = entries.length > 0
+}
+
+function activityRow({ activity_id, activity, date, created_at, logged_by }) {
+  const markedOn = dateOf(created_at)
+  const time = markedOn === date ? formatTime(created_at, { hour: 'numeric', minute: '2-digit' }) : `Added ${formatDate(markedOn)}`
+  const undo = el('button', { type: 'button', ariaLabel: `Undo ${activity}` }, 'Undo')
+  undo.addEventListener('click', () => attempt(undo, $('#activity-error'), async () => {
+    await api('DELETE', `/activities/${activity_id}/done/${date}`)
+    await loadActivity()
+  }))
+  return el('li', {}, el('span', { className: 'name' }, el('strong', {}, activity), el('small', {}, `${time} ${by([logged_by])}`)),
+    ...(markedOn === today() ? [undo] : [])) // only the day it was marked done
+}
+
 // ---- Notes
 
 async function loadNotes() {
@@ -84,4 +106,5 @@ async function loadNotes() {
 
 createHistory({ onChange: renderWeek }).load().catch((err) => { $('#history-error').textContent = err.message })
 loadDays().catch((err) => { $('#days-error').textContent = err.message })
+loadActivity().catch((err) => { $('#activity-error').textContent = err.message })
 loadNotes().catch((err) => { $('#notes-error').textContent = err.message })

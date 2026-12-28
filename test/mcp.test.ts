@@ -72,7 +72,8 @@ for (const mode of ['auto', 'legacy'] as const) {
     assert.match(client.getInstructions()!, /ann's personal exercise log/)
     const { tools } = await client.listTools()
     assert.deepEqual(tools.map((t) => [t.name, t.annotations?.readOnlyHint]), [['list_exercises', true], ['log_sets', false],
-      ['log_day', false], ['log_note', false], ['recent_sets', true], ['recent_days', true], ['recent_notes', true],
+      ['log_day', false], ['log_note', false], ['list_activities', true], ['log_activity', false], ['recent_sets', true],
+      ['recent_days', true], ['recent_notes', true], ['recent_activities', true],
       ['list_plans', true], ['list_tags', true], ['calendar', true]])
   })
 }
@@ -229,6 +230,40 @@ test('judges each day by what was planned for that weekday', async () => {
     { date: '2026-11-03', plan_completed: false, plan_not_logged: ['Hike'] },
     { date: '2026-11-04', plan_completed: false, rest_day: true },
   ])
+})
+
+test('logs activities, which count toward the plan', async () => {
+  db.exec(`
+    INSERT INTO users (id, username, password_hash, created_at, timezone) VALUES (6, 'fay', '', '', 'UTC');
+    INSERT INTO exercises (id, public_id, user_id, name, kind) VALUES (40, 't', 6, 'Push-up', 'reps');
+    INSERT INTO sets (exercise_id, reps, performed_at, created_at) VALUES (40, 1, '2026-11-02T12:00:00.000Z', '2026-11-02T12:00:00.000Z'),
+      (40, 1, '2026-11-09T12:00:00.000Z', '2026-11-09T12:00:00.000Z');
+    INSERT INTO activities (id, user_id, name, description, archived_at) VALUES (1, 6, 'Ice knee', '15 minutes', NULL),
+      (2, 6, 'Old one', '', '2026-01-01T00:00:00.000Z'), (3, 1, 'Private', '', NULL);
+    INSERT INTO activity_log VALUES (1, '2026-11-02', '2026-11-02T13:00:00.000Z', NULL), (1, '2026-11-04', '2026-11-05T13:00:00.000Z', NULL),
+      (1, '2026-11-06', '2026-11-06T13:00:00.000Z', NULL);
+  `)
+  db.prepare("INSERT INTO plans (user_id, from_date, exercises, activities) VALUES (6, '2026-11-02', ?, ?)").run(
+    JSON.stringify([{ exercise_id: 40, days: ['mon'] }]), JSON.stringify([{ activity_id: 1, days: ['mon', 'wed', 'fri'] }]))
+  const { call } = await connect(addAgent(db, 6, 'grok'))
+  const days = ['mon', 'wed', 'fri']
+  assert.deepEqual((await call('list_activities')).ok, [{ name: 'Ice knee', description: '15 minutes', days }])
+  assert.deepEqual((await call('list_plans')).ok[0].activities, [{ activity: 'Ice knee', days }])
+  const activities_done = ['Ice knee']
+  assert.deepEqual((await call('calendar', { month: '2026-11' })).ok.days.map(({ exercises, note, ...day }: any) => day), [
+    { date: '2026-11-02', activities_done, plan_completed: true },
+    { date: '2026-11-04', activities_done, plan_completed: false, plan_logged_too_late: ['Ice knee'] },
+    { date: '2026-11-06', activities_done, plan_completed: true }, // only an activity was planned
+    { date: '2026-11-09', plan_completed: false, plan_not_logged: ['Ice knee'] },
+  ])
+
+  const saved = { activity: 'Ice knee', date: todayIn('UTC') }
+  assert.deepEqual((await call('log_activity', { activity: 'ice knee' })).ok, { saved })
+  assert.deepEqual((await call('log_activity', { activity: 'Ice knee' })).ok, { already_done: saved })
+  assert.deepEqual((await call('recent_activities', { limit: 1 })).ok, [saved])
+  assert.equal(db.prepare('SELECT logged_by FROM activity_log WHERE date = ?').get(saved.date)!.logged_by, 'grok')
+  for (const activity of ['Old one', 'Private']) assert.match((await call('log_activity', { activity })).error!, /No activity named.*Available: Ice knee$/)
+  assert.match((await call('log_activity', { activity: 'Ice knee', date: '2999-01-01' })).error!, /future/)
 })
 
 test('removing an agent stops it', async () => {

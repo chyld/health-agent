@@ -1,4 +1,5 @@
 // The current plan on /plans, in three steps: choose exercises, put them in groups, and put the groups on days.
+// Activities, made on /activities, go on days by themselves.
 // Every change is saved right away. Cards are dragged with pointer events, since the browser's own drag and drop
 // is unreliable on phones.
 
@@ -15,23 +16,24 @@ function reorder(list, item, before) {
   return next
 }
 
-/** Fills in #planner. arrangement is { groups: [{ name, exercise_ids, days }], ungrouped: [ids] }. onSave runs once changes are saved. */
-export function createPlanner({ exercises, arrangement, onSave }) {
+/** Fills in #planner. arrangement is { groups: [{ name, exercise_ids, days }], ungrouped: [ids], activities: [{ activity_id, days }] }. onSave runs once changes are saved. */
+export function createPlanner({ exercises, activities, arrangement, onSave }) {
   const planner = $('#planner')
   const errorBox = $('#planner-error')
   const search = $('#search')
   const byId = new Map(exercises.map((e) => [e.id, e]))
 
-  let { groups, ungrouped } = arrangement
+  let { groups, ungrouped, activities: placed } = arrangement // placed has only the activities that are on a day
   const picked = new Set() // exercises pressed in step 2, about to go in a group
-  let open = null // the index of the group in step 3 whose days are showing
+  let open = null // the key of the card in step 3 whose days are showing
 
   const isGrouped = (id) => groups.some((group) => group.exercise_ids.includes(id))
   const isChosen = (id) => ungrouped.includes(id) || isGrouped(id)
 
   // ---- Changing and saving
 
-  let saved = JSON.stringify(arrangement)
+  const current = () => JSON.stringify({ groups, ungrouped, activities: placed })
+  let saved = current()
   let saving = false
 
   /** Saves until the server has the latest. Changes made meanwhile go in the next round. */
@@ -39,13 +41,13 @@ export function createPlanner({ exercises, arrangement, onSave }) {
     if (saving) return
     saving = true
     try {
-      while (JSON.stringify({ groups, ungrouped }) !== saved) {
-        const sending = JSON.stringify({ groups, ungrouped })
+      while (current() !== saved) {
+        const sending = current()
         await api('PUT', '/groups', { date: today(), ...JSON.parse(sending) })
         saved = sending
       }
     } catch (err) {
-      ({ groups, ungrouped } = JSON.parse(saved))
+      ({ groups, ungrouped, activities: placed } = JSON.parse(saved))
       render()
       errorBox.textContent = `That wasn't saved: ${err.message}`
     } finally {
@@ -57,7 +59,7 @@ export function createPlanner({ exercises, arrangement, onSave }) {
   /** Shows and saves a change. Exercises no longer in any group go back to the ungrouped ones. */
   function change(next, { focus } = {}) {
     const before = groups.flatMap((group) => group.exercise_ids)
-    ;({ groups, ungrouped } = { groups, ungrouped, ...next })
+    ;({ groups, ungrouped, placed } = { groups, ungrouped, placed, ...next })
     ungrouped = [...new Set([...ungrouped, ...before])].filter((id) => !isGrouped(id))
     errorBox.textContent = ''
     render()
@@ -86,7 +88,21 @@ export function createPlanner({ exercises, arrangement, onSave }) {
     change({ groups: replaceGroup(index, { exercise_ids: [...new Set([...groups[index].exercise_ids, ...ids])] }) })
   }
 
-  const setDays = (index, days, focus) => change({ groups: replaceGroup(index, { days: inOrder(days) }) }, { focus })
+  // Step 3 has cards for both groups and activities, told apart by a key: g and the group's index, or a and the activity's id.
+  const activityOf = (key) => activities.find((a) => key === `a${a.id}`)
+  const groupOf = (key) => groups.find((_, i) => key === `g${i}`)
+  const allKeys = () => [...groups.map((_, i) => `g${i}`), ...activities.map((a) => `a${a.id}`)]
+  const nameOf = (key) => (activityOf(key) ?? groupOf(key)).name
+  const daysOf = (key) => groupOf(key)?.days ?? placed.find((item) => key === `a${item.activity_id}`)?.days ?? []
+
+  function setDays(key, unordered, focus) {
+    const days = inOrder(unordered)
+    if (groupOf(key)) return change({ groups: replaceGroup(Number(key.slice(1)), { days }) }, { focus })
+    const { id } = activityOf(key)
+    const isPlaced = placed.some((item) => item.activity_id === id)
+    const next = isPlaced ? placed.map((item) => (item.activity_id === id ? { ...item, days } : item)) : [...placed, { activity_id: id, days }]
+    change({ placed: next.filter((item) => item.days.length) }, { focus })
+  }
 
   // ---- Dragging
 
@@ -327,94 +343,102 @@ export function createPlanner({ exercises, arrangement, onSave }) {
     renderPicked()
   }
 
-  // ---- Step 3: put the groups on days
+  // ---- Step 3: put the groups and activities on days
 
   const gripDots = () => el('span', { className: 'grip-dots' })
 
-  /** A group to drag onto a day, or press to pick its days. */
-  function groupCard(group, index) {
-    const count = group.days.length
-    const name = el('button', { type: 'button', className: 'name', ariaExpanded: String(open === index) }, group.name,
-      el('small', {}, `${plural(group.exercise_ids.length, 'exercise')}, ${count === 7 ? 'every day' : count ? plural(count, 'day') : 'no days yet'}`))
+  /** A group or activity to drag onto a day, or press to pick its days. */
+  function sourceCard(key) {
+    const count = daysOf(key).length
+    const what = activityOf(key) ? 'Activity' : plural(groupOf(key).exercise_ids.length, 'exercise')
+    const name = el('button', { type: 'button', className: 'name', ariaExpanded: String(open === key) }, nameOf(key),
+      el('small', {}, `${what}, ${count === 7 ? 'every day' : count ? plural(count, 'day') : 'no days yet'}`))
     name.addEventListener('click', () => {
-      open = open === index ? null : index
+      open = open === key ? null : key
       renderDays()
-      planner.querySelector(`#group-list [data-group="${index}"] .name`).focus()
+      planner.querySelector(`#group-list [data-key="${key}"] .name`).focus()
     })
-    const node = el('li', { className: `plan-item ${count ? '' : 'unplaced'} ${open === index ? 'selected' : ''}` }, gripFor(gripDots()), name)
-    node.dataset.group = index
-    draggable(node, { zones: '#board > section', drop: (zone) => putOnDay(index, zone.dataset.day) })
+    const node = el('li', { className: `plan-item ${count ? '' : 'unplaced'} ${open === key ? 'selected' : ''}` }, gripFor(gripDots()), name)
+    node.dataset.key = key
+    draggable(node, { zones: '#board > section', drop: (zone) => putOnDay(key, zone.dataset.day) })
     return node
   }
 
-  /** Puts a group on a day, taking it off another one if from is given. */
-  function putOnDay(index, day, from) {
-    const group = groups[index]
-    if (group.days.includes(day)) errorBox.textContent = `${group.name} is already on ${weekdayName(day, 'long')}`
-    else setDays(index, [...without(group.days, from), day])
+  /** Puts a group or activity on a day, taking it off another one if from is given. */
+  function putOnDay(key, day, from) {
+    const days = daysOf(key)
+    if (days.includes(day)) errorBox.textContent = `${nameOf(key)} is already on ${weekdayName(day, 'long')}`
+    else setDays(key, [...without(days, from), day])
   }
 
-  function dayCard(index, day) {
-    const group = groups[index]
-    const onDay = groups.filter((other) => other.days.includes(day))
-    const at = onDay.indexOf(group)
-    const grip = (to, i) => `[data-day=${to}] [data-group="${i}"] .grip`
+  function dayCard(key, day) {
+    const group = groupOf(key) // or undefined for an activity
+    const name = nameOf(key)
+    const days = daysOf(key)
+    const grip = (to, key) => `[data-day=${to}] [data-key="${key}"] .grip`
     function swap(step) {
+      const onDay = groups.filter((other) => other.days.includes(day))
+      const at = onDay.indexOf(group)
       if (!onDay[at + step]) return
       open = null
       const next = reorder(groups, group, step < 0 ? onDay[at - 1] : onDay[at + 2])
-      change({ groups: next }, { focus: grip(day, next.indexOf(group)) })
+      change({ groups: next }, { focus: grip(day, `g${next.indexOf(group)}`) })
     }
     /** The next day in that direction that doesn't have it yet. */
     function shift(step) {
       let to = weekdays.indexOf(day) + step
-      while (group.days.includes(weekdays[to])) to += step
-      if (weekdays[to]) setDays(index, [...without(group.days, day), weekdays[to]], grip(weekdays[to], index))
+      while (days.includes(weekdays[to])) to += step
+      if (weekdays[to]) setDays(key, [...without(days, day), weekdays[to]], grip(weekdays[to], key))
     }
     const node = el('li', { className: 'plan-item' },
-      gripFor(gripDots(), `${group.name} on ${weekdayName(day, 'long')}`,
-        { ArrowLeft: () => shift(-1), ArrowRight: () => shift(1), ArrowUp: () => swap(-1), ArrowDown: () => swap(1) }),
-      el('div', { className: 'name' }, group.name,
-        el('ul', { className: 'inside' }, ...group.exercise_ids.map((id) => el('li', {}, dotOf(byId.get(id)), el('span', {}, byId.get(id).name, ...hiddenNote(byId.get(id))))))),
-      removeButton(`Take ${group.name} off ${weekdayName(day, 'long')}`, () => setDays(index, without(group.days, day))))
-    node.dataset.group = index
+      gripFor(gripDots(), `${name} on ${weekdayName(day, 'long')}`, {
+        ArrowLeft: () => shift(-1), ArrowRight: () => shift(1), ...(group && { ArrowUp: () => swap(-1), ArrowDown: () => swap(1) }),
+      }),
+      el('div', { className: 'name' }, name, group ? el('ul', { className: 'inside' },
+        ...group.exercise_ids.map((id) => el('li', {}, dotOf(byId.get(id)), el('span', {}, byId.get(id).name, ...hiddenNote(byId.get(id)))))) : el('small', {}, 'Activity')),
+      removeButton(`Take ${name} off ${weekdayName(day, 'long')}`, () => setDays(key, without(days, day))))
+    node.dataset.key = key
     draggable(node, {
       zones: '#board > section',
-      home: '#board > section',
+      home: group && '#board > section', // only groups have an order
       drop(zone, before) {
-        if (zone.dataset.day !== day) return putOnDay(index, zone.dataset.day, day)
+        if (zone.dataset.day !== day) return putOnDay(key, zone.dataset.day, day)
+        if (!group) return
         open = null
-        change({ groups: reorder(groups, group, before && groups[before.dataset.group]) })
+        change({ groups: reorder(groups, group, before && groupOf(before.dataset.key)) }) // in front of an activity is last
       },
     })
     return node
   }
 
   function column(day) {
-    const indexes = groups.flatMap((group, i) => (group.days.includes(day) ? [i] : []))
-    const count = new Set(indexes.flatMap((i) => groups[i].exercise_ids).filter((id) => !byId.get(id).hidden_at)).size
+    const keys = allKeys().filter((key) => daysOf(key).includes(day))
+    const exerciseCount = new Set(keys.flatMap((key) => groupOf(key)?.exercise_ids ?? []).filter((id) => !byId.get(id).hidden_at)).size
+    const count = exerciseCount + keys.filter(activityOf).length
     const isToday = day === weekdayOf(today())
     const node = el('section', { className: `bin ${isToday ? 'today' : ''}`, ariaLabel: `${weekdayName(day, 'long')}${isToday ? ', today' : ''}` },
       el('h3', { className: 'bin-head' }, weekdayName(day, 'short'), el('small', {}, count ? String(count) : 'Rest')),
-      el('ul', {}, ...indexes.map((i) => dayCard(i, day))))
+      el('ul', {}, ...keys.map((key) => dayCard(key, day))))
     node.dataset.day = day
     return node
   }
 
   function renderDays() {
-    if (!groups[open]) open = null
-    $('#group-list').replaceChildren(...groups.map(groupCard))
-    $('#no-groups').hidden = groups.length > 0
+    const keys = allKeys()
+    if (!keys.includes(open)) open = null
+    $('#group-list').replaceChildren(...keys.map(sourceCard))
+    $('#no-groups').hidden = keys.length > 0
     $('#days-for').hidden = open === null
     if (open !== null) {
-      const index = open
-      const { name, days } = groups[index]
+      const key = open
+      const name = nameOf(key)
+      const days = daysOf(key)
       $('#days-for').replaceChildren(el('strong', {}, name), el('div', { className: 'day-buttons', role: 'group', ariaLabel: `Days for ${name}` },
         ...weekdays.map((day) => {
           const on = days.includes(day)
           const button = el('button', { type: 'button', ariaPressed: String(on), ariaLabel: weekdayName(day, 'long') }, weekdayName(day, 'short'))
           button.dataset.pick = day
-          button.addEventListener('click', () => setDays(index, on ? without(days, day) : [...days, day], `[data-pick=${day}]`))
+          button.addEventListener('click', () => setDays(key, on ? without(days, day) : [...days, day], `[data-pick=${day}]`))
           return button
         })))
     }

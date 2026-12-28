@@ -1,6 +1,7 @@
 // Logging rules shared by the web API and the MCP server.
 import { transaction, type DB } from './db.ts'
 import type { Tag } from './tags.ts'
+import { localDates, todayIn } from './timezone.ts'
 
 export type Kind = 'weight_reps' | 'reps' | 'duration' | 'distance_duration'
 export type SetFields = { reps?: number; weight_lb?: number; duration_seconds?: number; distance_miles?: number }
@@ -192,4 +193,39 @@ export function addToNote(db: DB, userId: number, date: string, text: string, lo
   const combined = current ? `${current.text}\n${added}` : added
   if (combined.length > MAX_NOTE) throw new LogError(400, `A day's note can have ${MAX_NOTE} characters at most, and this would make ${combined.length}`)
   return saveNote(db, userId, date, combined, loggedBy)
+}
+
+/** An activity done on a day. logged_by is the agent's name, or null for the user. */
+export type Done = { activity_id: number; activity: string; date: string; created_at: string; logged_by: string | null }
+
+const DONE = `
+  SELECT activity_id, activities.name AS activity, date, created_at, logged_by
+  FROM activity_log JOIN activities ON activities.id = activity_id WHERE user_id = ?`
+
+/** Newest first, from a date on if there is one. */
+export const listDone = (db: DB, userId: number, { from = '', limit = -1 }: { from?: string; limit?: number } = {}) =>
+  db.prepare(`${DONE} AND date >= ? ORDER BY date DESC, created_at DESC, activity_id DESC LIMIT ?`).all(userId, from, limit) as Done[]
+
+const findDone = (db: DB, userId: number, activityId: number, date: string) =>
+  db.prepare(`${DONE} AND activity_id = ? AND date = ?`).get(userId, activityId, date) as Done | undefined
+
+/** Marks an activity done for a day. Doing so again changes nothing, and isNew is false. */
+export function markDone(db: DB, userId: number, activityId: number, date: string, loggedBy: string | null = null): { done: Done; isNew: boolean } {
+  checkDate(date)
+  const activity = db.prepare('SELECT archived_at FROM activities WHERE id = ? AND user_id = ?').get(activityId, userId)
+  if (!activity) throw new LogError(404, 'Activity not found')
+  if (activity.archived_at) throw new LogError(409, 'That activity is archived')
+  const { changes } = db.prepare('INSERT INTO activity_log (activity_id, date, created_at, logged_by) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING')
+    .run(activityId, date, new Date().toISOString(), loggedBy)
+  return { done: findDone(db, userId, activityId, date)!, isNew: changes > 0 }
+}
+
+/** For one marked done by mistake. Only works until the end of the day it was marked on, by the user's time zone. */
+export function undoDone(db: DB, userId: number, activityId: number, date: string, timeZone: string) {
+  const done = findDone(db, userId, activityId, date)
+  if (!done) throw new LogError(404, "That activity isn't marked done")
+  if (localDates(timeZone)(done.created_at) !== todayIn(timeZone)) {
+    throw new LogError(409, 'This can only be undone on the day it was marked done')
+  }
+  db.prepare('DELETE FROM activity_log WHERE activity_id = ? AND date = ?').run(activityId, date)
 }

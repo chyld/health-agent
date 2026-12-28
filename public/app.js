@@ -1,4 +1,4 @@
-import { $, api, dateOf, el, kinds, mediaElement, onSubmit, tagFilter, today, weekdayOf } from './common.js'
+import { $, api, attempt, dateOf, el, kinds, mediaElement, onSubmit, tagFilter, today, weekdayOf } from './common.js'
 import { loggedSameDay } from './history.js'
 import { loadUser, session } from './topbar.js'
 
@@ -150,10 +150,13 @@ onSubmit(setForm, async (data) => {
 
 let groups = [] // the plan's, like { name: 'Legs', exercise_ids: [1, 2], days: ['mon', 'fri'] }, in order
 let recentSets = [] // from around today, since set times are in UTC
+let activities = []
+let activityLog = [] // the activities done today
 
 async function loadPlan() {
   const day = (offset) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10)
-  ;[{ groups }, recentSets] = await Promise.all([api('GET', '/groups'), api('GET', `/calendar?from=${day(-2)}&before=${day(3)}`)])
+  ;[{ groups }, recentSets, activities, activityLog] = await Promise.all(['/groups', `/calendar?from=${day(-2)}&before=${day(3)}`,
+    '/activities', `/activity-log?from=${today()}`].map((path) => api('GET', path)))
 }
 
 function renderPlan() {
@@ -163,7 +166,9 @@ function renderPlan() {
   const todays = planned.filter(({ days }) => days.includes(weekdayOf(today())))
   const todaysSets = recentSets.filter((s) => dateOf(s.performed_at) === today() && loggedSameDay(s))
   const setCount = (exercise) => todaysSets.filter((s) => s.exercise_id === exercise.id).length
-  const progress = (list) => `${list.filter(setCount).length} of ${list.length} done`
+  const todaysActivities = activities.filter(({ days }) => days.includes(weekdayOf(today())))
+  const isDone = (activity) => activityLog.some((entry) => entry.activity_id === activity.id && entry.date === today())
+  const progress = (list, isFinished = setCount) => `${list.filter(isFinished).length} of ${list.length} done`
 
   // Only what's left. An exercise goes away once it has a set, and a group once all of its exercises do.
   $('#today-list').replaceChildren(...todays.filter((group) => !group.exercises.every(setCount)).flatMap((group) => [
@@ -177,15 +182,40 @@ function renderPlan() {
         $('#set-fields input').focus()
       })
       return el('li', {}, button)
-    }))]))
+    }))]), ...(todaysActivities.every(isDone) ? [] : [
+    el('h3', {}, el('span', { className: 'name' }, 'Activities'), el('small', {}, progress(todaysActivities, isDone))),
+    el('ul', {}, ...todaysActivities.filter((activity) => !isDone(activity)).map(activityRow))]))
   markChosen()
   // An exercise can be in two of today's groups, but only needs doing once.
   const all = [...new Set(todays.flatMap((group) => group.exercises))]
-  $('#today-count').textContent = !all.length ? 'Rest day' : all.every(setCount) ? 'All done!' : progress(all)
+  const finished = [...all.map(setCount), ...todaysActivities.map(isDone)]
+  $('#today-count').textContent = !finished.length ? 'Rest day' : finished.every(Boolean) ? 'All done!' : progress(finished, Boolean)
   // Only today's plan can be worked on, so it's out of the way while logging for another day.
   const otherDay = dateInput.value && dateInput.value !== today()
-  $('#today').hidden = otherDay || !planned.length
-  $('#no-plan').hidden = otherDay || planned.length > 0 || !exercises.some((e) => !e.hidden_at)
+  const hasPlan = planned.length > 0 || activities.some(({ days }) => days.length)
+  $('#today').hidden = otherDay || !hasPlan
+  $('#no-plan').hidden = otherDay || hasPlan || !exercises.some((e) => !e.hidden_at)
+}
+
+/** An activity has nothing to fill in, so it's marked done right here. It goes away, with a way to undo it. */
+function activityRow(activity) {
+  const { id, name, description } = activity
+  const button = el('button', { type: 'button', className: 'log', ariaLabel: `Mark ${name} done` }, 'Done')
+  button.addEventListener('click', () => attempt(button, $('#activity-error'), async () => {
+    const entry = await api('PUT', `/activities/${id}/done/${today()}`)
+    activityLog.push(entry)
+    const undo = el('button', { type: 'button', ariaLabel: `Undo ${name}` }, 'Undo')
+    undo.addEventListener('click', () => attempt(undo, $('#activity-error'), async () => {
+      await api('DELETE', `/activities/${id}/done/${entry.date}`)
+      activityLog = activityLog.filter((other) => other.activity_id !== id || other.date !== entry.date)
+      $('#activity-done').hidden = true
+      renderPlan()
+    }))
+    $('#activity-done').replaceChildren(el('span', {}, `${name} is done.`), undo)
+    $('#activity-done').hidden = false
+    renderPlan()
+  }))
+  return el('li', { className: 'activity' }, el('span', { className: 'name' }, name, ...(description ? [el('small', {}, description)] : [])), button)
 }
 
 dateInput.addEventListener('change', renderPlan)

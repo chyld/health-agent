@@ -119,6 +119,28 @@ export const migrations = [
   `
   ALTER TABLE sets ADD COLUMN note TEXT;
   `,
+  // Activities: temporary things to do that can be in the plan without being exercises. See src/activities.ts.
+  `
+  CREATE TABLE activities (
+    id INTEGER PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    name TEXT NOT NULL COLLATE NOCASE,
+    description TEXT NOT NULL DEFAULT '',
+    archived_at TEXT,
+    UNIQUE (user_id, name)
+  ) STRICT;
+
+  -- The days each one was done on.
+  CREATE TABLE activity_log (
+    activity_id INTEGER NOT NULL REFERENCES activities(id) ON DELETE CASCADE,
+    date TEXT NOT NULL,
+    created_at TEXT NOT NULL, -- when it was marked done
+    logged_by TEXT, -- as in sets
+    PRIMARY KEY (activity_id, date)
+  ) STRICT;
+
+  ALTER TABLE plans ADD COLUMN activities TEXT NOT NULL DEFAULT '[]'; -- [{"activity_id": 1, "days": ["mon", "fri"]}, ...]
+  `,
 ]
 
 export function openDb(path: string): DB {

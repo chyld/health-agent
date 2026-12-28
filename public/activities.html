@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Activities</title>
+  <link rel="icon" href="/icon.svg">
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/activities.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/"><img src="/icon.svg" alt="">Thrive</a>
+    <nav aria-label="Pages">
+      <a class="nav-log" href="/">Log</a>
+      <a class="nav-daily" href="/daily">Daily</a>
+      <a class="nav-notes" href="/notes">Notes</a>
+      <a class="nav-plans" href="/plans">Plans</a>
+      <a class="nav-calendar" href="/calendar">Calendar</a>
+      <a class="nav-history" href="/history">History</a>
+      <a class="nav-exercises" href="/exercises">Exercises</a>
+      <a class="nav-activities" href="/activities" aria-current="page">Activities</a>
+      <a class="nav-tags" href="/tags">Tags</a>
+    </nav>
+    <a id="username" href="/profile"></a>
+    <button id="logout">Log out</button>
+    <span class="error" id="logout-error" role="alert"></span>
+  </header>
+
+  <main>
+    <h1>Activities</h1>
+    <p class="hint">Things to do for a while that aren't exercises, such as something your doctor asked for. Add one here, then put it on days in <a href="/plans">your plan</a>. Archive it when you're done with it.</p>
+    <p class="error" id="page-error" role="alert"></p>
+
+    <form id="activity-form">
+      <label>Name <input name="name" maxlength="100" placeholder="Ice knee" autocomplete="off" required></label>
+      <label>Description <textarea name="description" maxlength="5000" rows="2" placeholder="15 minutes, after work"></textarea></label>
+      <button class="primary">Add activity</button>
+      <p class="error" role="alert"></p>
+    </form>
+
+    <p id="empty" hidden>No activities yet.</p>
+    <ul class="activities" id="active"></ul>
+
+    <details id="archived-section" hidden>
+      <summary></summary>
+      <ul class="activities" id="archived"></ul>
+    </details>
+  </main>
+</body>
+</html>

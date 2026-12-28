@@ -58,6 +58,9 @@ export const weekdayOf = (date) => weekdays[asDate(date).getDay()]
 export const weekdayName = (day, style) =>
   new Date(2023, 0, 1 + weekdays.indexOf(day)).toLocaleDateString(undefined, { weekday: style })
 
+/** Which days something is planned for, like "Mon, Fri". */
+export const daysText = (days) => (days.length === weekdays.length ? 'Every day' : days.map((day) => weekdayName(day, 'short')).join(', '))
+
 /** The reverse of asDate. */
 export const asText = (date) => [date.getFullYear(), date.getMonth() + 1, date.getDate()].map((n) => String(n).padStart(2, '0')).join('-')
 

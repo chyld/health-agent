@@ -19,6 +19,7 @@
       <a class="nav-calendar" href="/calendar">Calendar</a>
       <a class="nav-history" href="/history">History</a>
       <a class="nav-exercises" href="/exercises">Exercises</a>
+      <a class="nav-activities" href="/activities">Activities</a>
       <a class="nav-tags" href="/tags">Tags</a>
     </nav>
     <a id="username" href="/profile"></a>
@@ -29,7 +30,7 @@
   <main class="wide">
     <h1>Weekly plan</h1>
     <p class="error" id="page-error" role="alert"></p>
-    <p id="empty" hidden>No exercises to plan. <a href="/exercises">Add or show one</a> to get started.</p>
+    <p id="empty" hidden>Nothing to plan. Add <a href="/exercises">an exercise</a> or <a href="/activities">an activity</a> to get started.</p>
     <div id="planner" hidden>
       <details class="step" id="choose">
         <summary>1. Choose exercises <small id="chosen-count" role="status"></small></summary>
@@ -51,15 +52,15 @@
         <div class="bar" id="picked" hidden></div>
       </details>
       <section class="step">
-        <h2>3. Put the groups on days</h2>
-        <p class="hint">Drag each group onto a day, or press it to pick its days.</p>
-        <p class="hint" id="no-groups">No groups yet.</p>
+        <h2>3. Put them on days</h2>
+        <p class="hint">Drag a group or <a href="/activities">activity</a> onto a day, or press it to pick its days.</p>
+        <p class="hint" id="no-groups">No groups or activities yet.</p>
         <ul id="group-list"></ul>
         <div class="bar" id="days-for" hidden></div>
       </section>
       <p class="error" id="planner-error" role="alert"></p>
       <div id="board"></div>
-      <p class="hint">Drag up or down within a day to change the order, which every day shares. The Log page shows what's left today. Sets added for an earlier day don't complete that day's plan.</p>
+      <p class="hint">Drag groups up or down within a day to change the order, which every day shares. Activities come last. The Log page shows what's left today. Sets added for an earlier day don't complete that day's plan.</p>
     </div>
     <section id="earlier" hidden>
       <h2>Earlier plans</h2>

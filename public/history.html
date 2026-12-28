@@ -19,6 +19,7 @@
       <a class="nav-calendar" href="/calendar">Calendar</a>
       <a class="nav-history" href="/history" aria-current="page">History</a>
       <a class="nav-exercises" href="/exercises">Exercises</a>
+      <a class="nav-activities" href="/activities">Activities</a>
       <a class="nav-tags" href="/tags">Tags</a>
     </nav>
     <a id="username" href="/profile"></a>
@@ -30,6 +31,7 @@
     <h1>History</h1>
     <div class="switch" role="group" aria-label="What to show">
       <a href="#sets">Sets</a>
+      <a href="#activity">Activity</a>
       <a href="#daily">Daily</a>
       <a href="#notes">Notes</a>
     </div>
@@ -45,6 +47,12 @@
         <div id="history"></div>
         <button id="older" hidden>Show older</button>
       </section>
+    </div>
+
+    <div id="activity-view" hidden>
+      <p class="error" id="activity-error" role="alert"></p>
+      <p id="no-activity" hidden>No activities done yet.</p>
+      <div id="activity"></div>
     </div>
 
     <div id="daily-view" hidden>
