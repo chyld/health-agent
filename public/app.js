@@ -197,12 +197,25 @@ function renderPlan() {
   $('#no-plan').hidden = otherDay || hasPlan || !exercises.some((e) => !e.hidden_at)
 }
 
-/** An activity has nothing to fill in, so it's marked done right here. It goes away, with a way to undo it. */
+const presses = new Map() // how far along each Done button is, by day and activity
+
+/**
+ * An activity has nothing to fill in, so it's marked done right here. It takes three presses, so it can't happen by
+ * accident: the button goes from red to yellow to green, and then the activity goes away, with a way to undo it.
+ */
 function activityRow(activity) {
   const { id, name, description } = activity
-  const button = el('button', { type: 'button', className: 'log', ariaLabel: `Mark ${name} done` }, 'Done')
-  button.addEventListener('click', () => attempt(button, $('#activity-error'), async () => {
+  const key = `${today()} ${id}`
+  const button = el('button', { type: 'button' }, 'Done')
+  const show = () => {
+    const count = presses.get(key) ?? 0
+    button.className = `log ${['', 'yellow', 'green'][count]}`
+    button.ariaLabel = `Mark ${name} done, ${['3 presses', '2 more presses', '1 more press'][count]}`
+  }
+  show()
+  const finish = () => attempt(button, $('#activity-error'), async () => {
     const entry = await api('PUT', `/activities/${id}/done/${today()}`)
+    presses.delete(key)
     activityLog.push(entry)
     const undo = el('button', { type: 'button', ariaLabel: `Undo ${name}` }, 'Undo')
     undo.addEventListener('click', () => attempt(undo, $('#activity-error'), async () => {
@@ -214,7 +227,13 @@ function activityRow(activity) {
     $('#activity-done').replaceChildren(el('span', {}, `${name} is done.`), undo)
     $('#activity-done').hidden = false
     renderPlan()
-  }))
+  })
+  button.addEventListener('click', () => {
+    const count = presses.get(key) ?? 0
+    if (count === 2) return finish()
+    presses.set(key, count + 1)
+    show()
+  })
   return el('li', { className: 'activity' }, el('span', { className: 'name' }, name, ...(description ? [el('small', {}, description)] : [])), button)
 }
 
