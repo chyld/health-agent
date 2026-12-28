@@ -241,10 +241,10 @@ export function createPlanner({ exercises, activities, arrangement, onSave }) {
     $('#grouping summary').focus()
   })
 
-  /** Starts over, except for the activities, which aren't chosen here. Without its exercises a group has nothing left, so those go too. */
+  /** Starts over, with nothing chosen, no groups and nothing on any day. Activities themselves are kept, ready to put on days again. */
   function clearAll() {
     picked.clear()
-    change({ groups: [], ungrouped: [] }, { dropExercises: true, focus: '#choose summary' })
+    change({ groups: [], ungrouped: [], placed: [] }, { dropExercises: true, focus: '#choose summary' })
   }
 
   // ---- Step 2: put them in groups
@@ -340,8 +340,8 @@ export function createPlanner({ exercises, activities, arrangement, onSave }) {
     const chosen = ungrouped.length + new Set(groups.flatMap((group) => group.exercise_ids)).size
     $('#chosen-count').textContent = chosen ? `${chosen} chosen` : ''
     $('#done-choosing').hidden = !chosen
-    $('#clear-all').replaceChildren(...(chosen || groups.length ? [confirmButton('Clear all', 'Clear all exercises and groups', errorBox, clearAll,
-      groups.length ? 'Clear all exercises and groups?' : 'Clear all exercises?')] : []))
+    $('#clear-all').replaceChildren(...(chosen || groups.length || placed.length
+      ? [confirmButton('Clear all', 'Clear the whole plan', errorBox, clearAll, 'Clear the whole plan?')] : []))
     $('#none-chosen').hidden = chosen > 0 || groups.length > 0
     $('#group-count').textContent = [groups.length && plural(groups.length, 'group'), ungrouped.length && `${ungrouped.length} not in one`].filter(Boolean).join(', ')
     $('#ungrouped').hidden = !ungrouped.length
