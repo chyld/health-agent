@@ -32,6 +32,7 @@ const PAGE_SIZE = 200
 
 const name = { type: 'string', minLength: 1, maxLength: 100, pattern: '\\S' }
 const description = { type: 'string', maxLength: 5000 }
+const links = { type: 'array', maxItems: 20, items: { type: 'string', maxLength: 2000 } }
 const tag = { enum: [...tags, null] }
 const kind = { enum: Object.keys(fieldsFor) }
 const body = (required: string[], properties: object) =>
@@ -300,17 +301,19 @@ export async function buildApp(db: DB, options: { mediaDir: string; logger?: boo
 
     api.get('/activities', async (req) => listActivities(db, req.user.id))
 
-    api.post<{ Body: { name: string; description?: string } }>('/activities', body(['name'], { name, description }), async (req, reply) => {
-      try {
-        return reply.code(201).send(addActivity(db, req.user.id, tidy(req.body.name), req.body.description?.trim() ?? ''))
-      } catch (err) {
-        return activityError(err, reply)
-      }
-    })
+    api.post<{ Body: { name: string; description?: string; links?: string[] } }>('/activities',
+      body(['name'], { name, description, links }), async (req, reply) => {
+        const { name, description = '', links = [] } = req.body
+        try {
+          return reply.code(201).send(addActivity(db, req.user.id, tidy(name), description.trim(), links))
+        } catch (err) {
+          return activityError(err, reply)
+        }
+      })
 
     // Archiving one that's in the plan needs the date, since it's taken off from that day on.
-    api.patch<{ Params: { id: string }; Body: { name?: string; description?: string; archived?: boolean; date?: string } }>('/activities/:id',
-      body([], { name, description, archived: { type: 'boolean' }, date: { type: 'string' } }), async (req, reply) => {
+    api.patch<{ Params: { id: string }; Body: { name?: string; description?: string; links?: string[]; archived?: boolean; date?: string } }>('/activities/:id',
+      body([], { name, description, links, archived: { type: 'boolean' }, date: { type: 'string' } }), async (req, reply) => {
         const { name, description, ...rest } = req.body
         try {
           return changeActivity(db, req.user.id, Number(req.params.id), { name: name && tidy(name), description: description?.trim(), ...rest })

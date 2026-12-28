@@ -124,6 +124,10 @@ export function onSubmit(form, action) {
   })
 }
 
+/** An activity's links, shown without the parts of the address that are always the same. They open in a new tab. */
+export const linkList = (links) => el('ul', { className: 'links' }, ...links.map((href) =>
+  el('li', {}, el('a', { href, target: '_blank', rel: 'noopener noreferrer' }, href.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')))))
+
 export const tagChip = (tag) => el('span', { className: `tag tag-${tag.color}` }, tag.name)
 
 /**

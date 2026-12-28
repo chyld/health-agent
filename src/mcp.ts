@@ -163,7 +163,7 @@ function buildServer(db: DB, agent: Agent, log: FastifyInstance['log']): McpServ
     }, ['text']), false, ({ date, text }) => ({ saved: withoutNames(addToNote(db, userId, dayFor(date), text, agent.name)) }))
 
   tool('list_activities', "Lists the user's current activities, with the weekdays each is planned for. Call this before log_activity.",
-    object({}), true, () => activities().map(({ name, description, days }) => ({ name, description, days: describeDays(days) })))
+    object({}), true, () => activities().map(({ name, description, links, days }) => ({ name, description, links, days: describeDays(days) })))
 
   tool<{ activity: string; date?: string }>('log_activity', "Permanently marks an activity as done for a day. If it already was, nothing changes.",
     object({ activity: { type: 'string', description: 'Exact name from list_activities' }, date: dateSchema }, ['activity']), false,

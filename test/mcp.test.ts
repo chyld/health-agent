@@ -238,8 +238,8 @@ test('logs activities, which count toward the plan', async () => {
     INSERT INTO exercises (id, public_id, user_id, name, kind) VALUES (40, 't', 6, 'Push-up', 'reps');
     INSERT INTO sets (exercise_id, reps, performed_at, created_at) VALUES (40, 1, '2026-11-02T12:00:00.000Z', '2026-11-02T12:00:00.000Z'),
       (40, 1, '2026-11-09T12:00:00.000Z', '2026-11-09T12:00:00.000Z');
-    INSERT INTO activities (id, user_id, name, description, archived_at) VALUES (1, 6, 'Ice knee', '15 minutes', NULL),
-      (2, 6, 'Old one', '', '2026-01-01T00:00:00.000Z'), (3, 1, 'Private', '', NULL);
+    INSERT INTO activities (id, user_id, name, description, archived_at, links) VALUES (1, 6, 'Ice knee', '15 minutes', NULL, '["https://example.com/"]'),
+      (2, 6, 'Old one', '', '2026-01-01T00:00:00.000Z', '[]'), (3, 1, 'Private', '', NULL, '[]');
     INSERT INTO activity_log VALUES (1, '2026-11-02', '2026-11-02T13:00:00.000Z', NULL), (1, '2026-11-04', '2026-11-05T13:00:00.000Z', NULL),
       (1, '2026-11-06', '2026-11-06T13:00:00.000Z', NULL);
   `)
@@ -247,7 +247,7 @@ test('logs activities, which count toward the plan', async () => {
     JSON.stringify([{ exercise_id: 40, days: ['mon'] }]), JSON.stringify([{ activity_id: 1, days: ['mon', 'wed', 'fri'] }]))
   const { call } = await connect(addAgent(db, 6, 'grok'))
   const days = ['mon', 'wed', 'fri']
-  assert.deepEqual((await call('list_activities')).ok, [{ name: 'Ice knee', description: '15 minutes', days }])
+  assert.deepEqual((await call('list_activities')).ok, [{ name: 'Ice knee', description: '15 minutes', links: ['https://example.com/'], days }])
   assert.deepEqual((await call('list_plans')).ok[0].activities, [{ activity: 'Ice knee', days }])
   const activities_done = ['Ice knee']
   assert.deepEqual((await call('calendar', { month: '2026-11' })).ok.days.map(({ exercises, note, ...day }: any) => day), [

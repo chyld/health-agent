@@ -141,6 +141,9 @@ export const migrations = [
 
   ALTER TABLE plans ADD COLUMN activities TEXT NOT NULL DEFAULT '[]'; -- [{"activity_id": 1, "days": ["mon", "fri"]}, ...]
   `,
+  `
+  ALTER TABLE activities ADD COLUMN links TEXT NOT NULL DEFAULT '[]'; -- web addresses, such as videos of how to do it
+  `,
 ]
 
 export function openDb(path: string): DB {

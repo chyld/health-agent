@@ -1,4 +1,4 @@
-import { $, api, attempt, dateOf, el, kinds, mediaElement, onSubmit, tagFilter, today, weekdayOf } from './common.js'
+import { $, api, attempt, dateOf, el, kinds, linkList, mediaElement, onSubmit, tagFilter, today, weekdayOf } from './common.js'
 import { loggedSameDay } from './history.js'
 import { loadUser, session } from './topbar.js'
 
@@ -198,14 +198,14 @@ function renderPlan() {
 }
 
 const presses = new Map() // how far along each Done button is, by day and activity
-const unfolded = new Set() // the activities whose descriptions are showing, which stay that way when the plan is drawn again
+const unfolded = new Set() // the activities whose descriptions and links are showing, which stay that way when the plan is drawn again
 
 /**
  * An activity has nothing to fill in, so it's marked done right here. That can't be undone, so it takes three presses:
  * the button goes from red to yellow to green, and then the activity goes away.
  */
 function activityRow(activity) {
-  const { id, name, description } = activity
+  const { id, name, description, links } = activity
   const key = `${today()} ${id}`
   const button = el('button', { type: 'button' }, 'Done')
   const show = () => {
@@ -225,8 +225,9 @@ function activityRow(activity) {
     presses.set(key, count + 1)
     show()
   })
-  if (!description) return el('li', { className: 'activity' }, el('span', { className: 'name' }, name), button)
-  const details = el('details', { className: 'name', open: unfolded.has(id) }, el('summary', {}, name), el('p', {}, description))
+  if (!description && !links.length) return el('li', { className: 'activity' }, el('span', { className: 'name' }, name), button)
+  const details = el('details', { className: 'name', open: unfolded.has(id) }, el('summary', {}, name),
+    el('p', { className: 'description' }, description), linkList(links))
   details.addEventListener('toggle', () => (details.open ? unfolded.add(id) : unfolded.delete(id)))
   return el('li', { className: 'activity' }, details, button)
 }

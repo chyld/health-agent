@@ -318,7 +318,7 @@ test('activities: named, planned by day, and archived', async () => {
   const ann = await as('ann')
   const bob = await as('bob')
   const ice = (await ann('POST', '/activities', { name: ' Ice  knee ', description: ' 15 minutes ' })).body
-  assert.deepEqual(ice, { id: ice.id, name: 'Ice knee', description: '15 minutes', archived_at: null, done_count: 0, days: [] })
+  assert.deepEqual(ice, { id: ice.id, name: 'Ice knee', description: '15 minutes', links: [], archived_at: null, done_count: 0, days: [] })
   const walk = (await ann('POST', '/activities', { name: 'Walk' })).body
   const bobs = (await bob('POST', '/activities', { name: 'Ice knee' })).body
   assert.equal((await ann('POST', '/activities', { name: 'ICE KNEE' })).status, 409)
@@ -350,6 +350,25 @@ test('activities: named, planned by day, and archived', async () => {
   assert.equal(await put('2026-01-20', [iceDays]), 400)
   assert.equal((await ann('PATCH', `/activities/${ice.id}`, { archived: false })).body.archived_at, null)
   assert.equal(await put('2026-01-20', [iceDays]), 204)
+})
+
+test('activities: links', async () => {
+  const { as } = await setup()
+  const ann = await as('ann')
+  const video = 'https://www.youtube.com/watch?v=mPMvVMayCFo'
+  const { id, links } = (await ann('POST', '/activities', { name: 'Stretch', links: [` ${video} `, '', 'example.com/a', 'http://localhost:3000/', video] })).body
+  assert.deepEqual(links, [video, 'https://example.com/a', 'http://localhost:3000/'])
+  const change = (changes: object) => ann('PATCH', `/activities/${id}`, changes)
+  assert.deepEqual((await change({ name: 'Foot stretch' })).body.links, links)
+  // Only web pages, since the others could run code when pressed.
+  for (const wrong of ['javascript:alert(1)', 'javascript://example.com/%0aalert(1)', 'data:text/html,hi', 'file:///etc/passwd', 'two words', 'hello']) {
+    const { status, body } = await change({ links: [video, wrong] })
+    assert.deepEqual([status, body.message], [400, `"${wrong}" isn't a web address`])
+    assert.equal((await ann('POST', '/activities', { name: 'Other', links: [wrong] })).status, 400)
+  }
+  assert.equal((await change({ links: Array(21).fill(video) })).status, 400)
+  assert.deepEqual((await ann('GET', '/activities')).body.map((a: any) => a.links), [links])
+  assert.deepEqual((await change({ links: [] })).body.links, [])
 })
 
 test('activities: done once a day, for good, and private', async () => {
