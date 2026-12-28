@@ -99,7 +99,7 @@ export async function attempt(button, errorBox, action) {
 }
 
 /** A button that asks on the first press and acts on the second. */
-export function confirmButton(label, ariaLabel, errorBox, action) {
+export function confirmButton(label, ariaLabel, errorBox, action, question = 'Sure?') {
   const button = el('button', { type: 'button' })
   const reset = () => {
     button.classList.remove('confirm')
@@ -111,7 +111,7 @@ export function confirmButton(label, ariaLabel, errorBox, action) {
   button.addEventListener('click', () => {
     if (button.classList.contains('confirm')) return attempt(button, errorBox, action)
     button.classList.add('confirm')
-    button.textContent = 'Sure?'
+    button.textContent = question
     button.ariaLabel = `Confirm: ${ariaLabel}`
   })
   return button

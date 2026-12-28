@@ -56,9 +56,9 @@ export function createPlanner({ exercises, activities, arrangement, onSave }) {
     onSave()
   }
 
-  /** Shows and saves a change. Exercises no longer in any group go back to the ungrouped ones. */
-  function change(next, { focus } = {}) {
-    const before = groups.flatMap((group) => group.exercise_ids)
+  /** Shows and saves a change. Exercises no longer in any group go back to the ungrouped ones, unless they're to be dropped. */
+  function change(next, { focus, dropExercises = false } = {}) {
+    const before = dropExercises ? [] : groups.flatMap((group) => group.exercise_ids)
     ;({ groups, ungrouped, placed } = { groups, ungrouped, placed, ...next })
     ungrouped = [...new Set([...ungrouped, ...before])].filter((id) => !isGrouped(id))
     errorBox.textContent = ''
@@ -241,6 +241,12 @@ export function createPlanner({ exercises, activities, arrangement, onSave }) {
     $('#grouping summary').focus()
   })
 
+  /** Starts over, except for the activities, which aren't chosen here. Without its exercises a group has nothing left, so those go too. */
+  function clearAll() {
+    picked.clear()
+    change({ groups: [], ungrouped: [] }, { dropExercises: true, focus: '#choose summary' })
+  }
+
   // ---- Step 2: put them in groups
 
   /** An exercise in a group, or an ungrouped one if there's no index. Press it to pick it, or drag it to a group. */
@@ -334,6 +340,8 @@ export function createPlanner({ exercises, activities, arrangement, onSave }) {
     const chosen = ungrouped.length + new Set(groups.flatMap((group) => group.exercise_ids)).size
     $('#chosen-count').textContent = chosen ? `${chosen} chosen` : ''
     $('#done-choosing').hidden = !chosen
+    $('#clear-all').replaceChildren(...(chosen || groups.length ? [confirmButton('Clear all', 'Clear all exercises and groups', errorBox, clearAll,
+      groups.length ? 'Clear all exercises and groups?' : 'Clear all exercises?')] : []))
     $('#none-chosen').hidden = chosen > 0 || groups.length > 0
     $('#group-count').textContent = [groups.length && plural(groups.length, 'group'), ungrouped.length && `${ungrouped.length} not in one`].filter(Boolean).join(', ')
     $('#ungrouped').hidden = !ungrouped.length
