@@ -276,7 +276,8 @@ li button { font-size: .875rem; min-height: 2.5rem; padding: 0 .7rem; }
 .activities summary div { min-width: 0; }
 .activities summary small { display: block; font-weight: 400; }
 .links:empty { display: none; }
-.links li { display: block; padding: 0; border: 0; }
+.links li { align-items: baseline; padding: 0; border: 0; }
+.links li::before { content: '•' / ''; color: var(--muted); } /* a bullet, not read aloud */
 .links a { display: inline-block; padding: .3rem 0; overflow-wrap: anywhere; }
 .link-fields, .link-inputs { display: grid; gap: .5rem; font-size: .875rem; }
 .link-fields > span { margin-bottom: -.2rem; font-size: .875rem; font-weight: 500; color: var(--muted); }
