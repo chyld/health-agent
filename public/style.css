@@ -217,9 +217,6 @@ details[open] > summary::before { rotate: 45deg; }
 #today-list .activity .log { min-height: 2.5rem; border: 0; }
 #today-list .activity .yellow { background: var(--plate-yellow); color: #2b2000; }
 #today-list .activity .green { background: #1a7f45; color: #fff; }
-#activity-done { display: flex; align-items: center; justify-content: space-between; gap: .7rem; margin: 0; padding: .5rem 1.15rem; border-top: 1px solid var(--line); color: var(--muted); }
-#activity-done span { min-width: 0; overflow-wrap: anywhere; }
-#activity-done button { min-height: 2.5rem; padding: 0 .7rem; font-size: .875rem; }
 #activity-error { padding: 0 1.15rem .8rem; }
 #today-list .log { flex: none; padding: .4rem .95rem; border-radius: 7px; background: color-mix(in srgb, var(--accent) 13%, var(--panel)); color: var(--accent); font-size: .9rem; font-weight: 700; }
 #today-list [aria-current] .log { background: var(--accent); color: var(--on-accent); }

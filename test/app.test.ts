@@ -48,7 +48,7 @@ test('data routes need a session, and expired sessions do not count', async () =
   for (const [method, url] of [['GET', '/api/exercises'], ['POST', '/api/exercises'], ['GET', '/api/exercises/1'], ['PATCH', '/api/exercises/1'],
     ['GET', '/api/sets'], ['POST', '/api/sets'], ['GET', '/api/calendar'], ['GET', '/api/plan'], ['GET', '/api/plans'], ['GET', '/api/groups'], ['PUT', '/api/groups'], ['GET', '/api/notes'], ['PUT', '/api/notes/2026-01-01'],
     ['GET', '/api/activities'], ['POST', '/api/activities'], ['PATCH', '/api/activities/1'], ['GET', '/api/activity-log'],
-    ['PUT', '/api/activities/1/done/2026-01-01'], ['DELETE', '/api/activities/1/done/2026-01-01'],
+    ['PUT', '/api/activities/1/done/2026-01-01'],
     ['POST', '/api/exercises/1/media'],
     ['GET', '/api/days'], ['PATCH', '/api/days/2026-01-01'],
     ['PUT', '/api/timezone'], ['GET', '/api/agents'], ['POST', '/api/agents'], ['DELETE', '/api/agents/1'],
@@ -352,8 +352,8 @@ test('activities: named, planned by day, and archived', async () => {
   assert.equal(await put('2026-01-20', [iceDays]), 204)
 })
 
-test('activities: done once a day, undone the same day, and private', async () => {
-  const { db, as } = await setup()
+test('activities: done once a day, for good, and private', async () => {
+  const { as } = await setup()
   const ann = await as('ann')
   const bob = await as('bob')
   const { id } = (await ann('POST', '/activities', { name: 'Ice knee' })).body
@@ -369,18 +369,14 @@ test('activities: done once a day, undone the same day, and private', async () =
   for (const date of ['2026-02-30', '2999-01-01']) assert.equal((await ann('PUT', url(date))).status, 400)
 
   assert.equal((await bob('PUT', url('2026-01-03'))).status, 404)
-  assert.equal((await bob('DELETE', url('2026-01-01'))).status, 404)
   assert.deepEqual((await bob('GET', '/activity-log')).body, [])
 
-  assert.equal((await ann('DELETE', url('2026-01-02'))).status, 204)
-  assert.equal((await ann('DELETE', url('2026-01-02'))).status, 404)
-  db.exec("UPDATE activity_log SET created_at = '2026-01-01T12:00:00.000Z'")
-  assert.equal((await ann('DELETE', url('2026-01-01'))).status, 409)
+  assert.equal((await ann('DELETE', url('2026-01-02'))).status, 404, "there's no undo")
 
   // Archiving keeps what was done, but no more can be added.
   await ann('PATCH', `/activities/${id}`, { archived: true })
   assert.equal((await ann('PUT', url('2026-01-03'))).status, 409)
-  assert.equal((await ann('GET', '/activity-log')).body.length, 1)
+  assert.equal((await ann('GET', '/activity-log')).body.length, 2)
 })
 
 test('time zone: saved for each user', async () => {

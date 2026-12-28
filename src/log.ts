@@ -1,7 +1,6 @@
 // Logging rules shared by the web API and the MCP server.
 import { transaction, type DB } from './db.ts'
 import type { Tag } from './tags.ts'
-import { localDates, todayIn } from './timezone.ts'
 
 export type Kind = 'weight_reps' | 'reps' | 'duration' | 'distance_duration'
 export type SetFields = { reps?: number; weight_lb?: number; duration_seconds?: number; distance_miles?: number }
@@ -209,7 +208,7 @@ export const listDone = (db: DB, userId: number, { from = '', limit = -1 }: { fr
 const findDone = (db: DB, userId: number, activityId: number, date: string) =>
   db.prepare(`${DONE} AND activity_id = ? AND date = ?`).get(userId, activityId, date) as Done | undefined
 
-/** Marks an activity done for a day. Doing so again changes nothing, and isNew is false. */
+/** Marks an activity done for a day, for good. Doing so again changes nothing, and isNew is false. */
 export function markDone(db: DB, userId: number, activityId: number, date: string, loggedBy: string | null = null): { done: Done; isNew: boolean } {
   checkDate(date)
   const activity = db.prepare('SELECT archived_at FROM activities WHERE id = ? AND user_id = ?').get(activityId, userId)
@@ -218,14 +217,4 @@ export function markDone(db: DB, userId: number, activityId: number, date: strin
   const { changes } = db.prepare('INSERT INTO activity_log (activity_id, date, created_at, logged_by) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING')
     .run(activityId, date, new Date().toISOString(), loggedBy)
   return { done: findDone(db, userId, activityId, date)!, isNew: changes > 0 }
-}
-
-/** For one marked done by mistake. Only works until the end of the day it was marked on, by the user's time zone. */
-export function undoDone(db: DB, userId: number, activityId: number, date: string, timeZone: string) {
-  const done = findDone(db, userId, activityId, date)
-  if (!done) throw new LogError(404, "That activity isn't marked done")
-  if (localDates(timeZone)(done.created_at) !== todayIn(timeZone)) {
-    throw new LogError(409, 'This can only be undone on the day it was marked done')
-  }
-  db.prepare('DELETE FROM activity_log WHERE activity_id = ? AND date = ?').run(activityId, date)
 }

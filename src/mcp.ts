@@ -16,7 +16,7 @@ const instructions = (username: string) => `
 This is Thrive, ${username}'s personal exercise log. Use it when they tell you about a workout, their body weight,
 their calories, an activity they did or a note for a day, or ask about past ones, their plan or their calendar.
 
-Saved sets and daily values are permanent. Nobody can edit or delete them, and you can't undo an activity marked done, so:
+Saved sets, daily values and activities marked done are permanent. Nobody can edit or delete them, so:
 - Never guess. If a number, a unit, the exercise or the day is missing or unclear, ask before saving.
 - If what they said is complete and clear, save it without asking again.
 - Afterwards, tell them exactly what was saved, using the tool's result.
@@ -165,7 +165,7 @@ function buildServer(db: DB, agent: Agent, log: FastifyInstance['log']): McpServ
   tool('list_activities', "Lists the user's current activities, with the weekdays each is planned for. Call this before log_activity.",
     object({}), true, () => activities().map(({ name, description, days }) => ({ name, description, days: describeDays(days) })))
 
-  tool<{ activity: string; date?: string }>('log_activity', "Marks an activity as done for a day. If it already was, nothing changes.",
+  tool<{ activity: string; date?: string }>('log_activity', "Permanently marks an activity as done for a day. If it already was, nothing changes.",
     object({ activity: { type: 'string', description: 'Exact name from list_activities' }, date: dateSchema }, ['activity']), false,
     ({ activity: name, date }) => {
       const all = activities()

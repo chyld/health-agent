@@ -1,4 +1,4 @@
-import { $, api, asDate, asText, attempt, dateOf, el, formatTime, today } from './common.js'
+import { $, api, asDate, asText, dateOf, el, formatTime, today } from './common.js'
 import { by, createHistory } from './history.js'
 import './topbar.js'
 
@@ -81,16 +81,10 @@ async function loadActivity() {
   $('#no-activity').hidden = entries.length > 0
 }
 
-function activityRow({ activity_id, activity, date, created_at, logged_by }) {
+function activityRow({ activity, date, created_at, logged_by }) {
   const markedOn = dateOf(created_at)
   const time = markedOn === date ? formatTime(created_at, { hour: 'numeric', minute: '2-digit' }) : `Added ${formatDate(markedOn)}`
-  const undo = el('button', { type: 'button', ariaLabel: `Undo ${activity}` }, 'Undo')
-  undo.addEventListener('click', () => attempt(undo, $('#activity-error'), async () => {
-    await api('DELETE', `/activities/${activity_id}/done/${date}`)
-    await loadActivity()
-  }))
-  return el('li', {}, el('span', { className: 'name' }, el('strong', {}, activity), el('small', {}, `${time} ${by([logged_by])}`)),
-    ...(markedOn === today() ? [undo] : [])) // only the day it was marked done
+  return el('li', {}, el('span', { className: 'name' }, el('strong', {}, activity), el('small', {}, `${time} ${by([logged_by])}`)))
 }
 
 // ---- Notes

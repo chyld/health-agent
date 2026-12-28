@@ -9,7 +9,7 @@ import { addAgent, agentNamePattern, agentNameRule, listAgents } from './agents.
 import { login, logout, SESSION_DAYS, sessionUser, type User } from './auth.ts'
 import { isUniqueViolation, type DB } from './db.ts'
 import { getGroups, saveGroups, type Groups } from './groups.ts'
-import { daySchema, fieldsFor, listCalendar, listDays, listDone, listNotes, listSets, logDay, logSets, markDone, MAX_NOTE, saveNote, setNoteSchema, setSchema, undoDone, type DayFields, type Kind, type NewSet } from './log.ts'
+import { daySchema, fieldsFor, listCalendar, listDays, listDone, listNotes, listSets, logDay, logSets, markDone, MAX_NOTE, saveNote, setNoteSchema, setSchema, type DayFields, type Kind, type NewSet } from './log.ts'
 import { registerMcp } from './mcp.ts'
 import { MAX_MEDIA_BYTES, mediaTypes, removeMedia, saveMedia, TooLargeError } from './media.ts'
 import { getPlan, listPlans, weekdays } from './plan.ts'
@@ -324,11 +324,6 @@ export async function buildApp(db: DB, options: { mediaDir: string; logger?: boo
 
     api.put<{ Params: { id: string; date: string } }>('/activities/:id/done/:date',
       async (req) => markDone(db, req.user.id, Number(req.params.id), req.params.date).done)
-
-    api.delete<{ Params: { id: string; date: string } }>('/activities/:id/done/:date', async (req, reply) => {
-      undoDone(db, req.user.id, Number(req.params.id), req.params.date, req.user.timezone ?? 'UTC')
-      return reply.code(204).send()
-    })
 
     api.get('/notes', async (req) => listNotes(db, req.user.id))
 

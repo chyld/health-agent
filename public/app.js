@@ -200,8 +200,8 @@ function renderPlan() {
 const presses = new Map() // how far along each Done button is, by day and activity
 
 /**
- * An activity has nothing to fill in, so it's marked done right here. It takes three presses, so it can't happen by
- * accident: the button goes from red to yellow to green, and then the activity goes away, with a way to undo it.
+ * An activity has nothing to fill in, so it's marked done right here. That can't be undone, so it takes three presses:
+ * the button goes from red to yellow to green, and then the activity goes away.
  */
 function activityRow(activity) {
   const { id, name, description } = activity
@@ -214,18 +214,8 @@ function activityRow(activity) {
   }
   show()
   const finish = () => attempt(button, $('#activity-error'), async () => {
-    const entry = await api('PUT', `/activities/${id}/done/${today()}`)
+    activityLog.push(await api('PUT', `/activities/${id}/done/${today()}`))
     presses.delete(key)
-    activityLog.push(entry)
-    const undo = el('button', { type: 'button', ariaLabel: `Undo ${name}` }, 'Undo')
-    undo.addEventListener('click', () => attempt(undo, $('#activity-error'), async () => {
-      await api('DELETE', `/activities/${id}/done/${entry.date}`)
-      activityLog = activityLog.filter((other) => other.activity_id !== id || other.date !== entry.date)
-      $('#activity-done').hidden = true
-      renderPlan()
-    }))
-    $('#activity-done').replaceChildren(el('span', {}, `${name} is done.`), undo)
-    $('#activity-done').hidden = false
     renderPlan()
   })
   button.addEventListener('click', () => {
