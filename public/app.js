@@ -198,6 +198,7 @@ function renderPlan() {
 }
 
 const presses = new Map() // how far along each Done button is, by day and activity
+const unfolded = new Set() // the activities whose descriptions are showing, which stay that way when the plan is drawn again
 
 /**
  * An activity has nothing to fill in, so it's marked done right here. That can't be undone, so it takes three presses:
@@ -224,7 +225,10 @@ function activityRow(activity) {
     presses.set(key, count + 1)
     show()
   })
-  return el('li', { className: 'activity' }, el('span', { className: 'name' }, name, ...(description ? [el('small', {}, description)] : [])), button)
+  if (!description) return el('li', { className: 'activity' }, el('span', { className: 'name' }, name), button)
+  const details = el('details', { className: 'name', open: unfolded.has(id) }, el('summary', {}, name), el('p', {}, description))
+  details.addEventListener('toggle', () => (details.open ? unfolded.add(id) : unfolded.delete(id)))
+  return el('li', { className: 'activity' }, details, button)
 }
 
 dateInput.addEventListener('change', renderPlan)
