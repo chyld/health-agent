@@ -31,14 +31,33 @@ export const loggedSameDay = (set) => dateOf(set.created_at) === dateOf(set.perf
 const newestFirst = (a, b) => dateOf(b.performed_at).localeCompare(dateOf(a.performed_at)) ||
   hasTime(b) - hasTime(a) || b.performed_at.localeCompare(a.performed_at) || b.id - a.id
 
-/** Without an exerciseId, shows every exercise's sets and names each one. */
+/** A day as a heading. */
+export const dayTitle = (date) => (date === today() ? 'Today'
+  : asDate(date).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }))
+
+/** A set in a list, with its exercise's name unless the page is about that one. */
+export function setRow(set, { named = true } = {}) {
+  const time = hasTime(set) ? formatTime(set.performed_at, { hour: 'numeric', minute: '2-digit' }) : ''
+  const when = [time, by([set.logged_by])].filter(Boolean).join(' ')
+  const label = named ? [el('a', { href: exercisePath(set.exercise, set.exercise_public_id) }, set.exercise), el('small', {}, when)] : [when]
+  return el('li', {}, el('span', { className: 'name' }, ...label, ...(set.note ? [el('span', { className: 'set-note' }, set.note)] : [])),
+    el('span', { className: 'value' }, describe(set)))
+}
+
+/**
+ * Without an exerciseId, shows every exercise's sets and names each one. load gets the next page of them, and
+ * onChange is then told every set so far, newest first, and whether there are more.
+ */
 export function createHistory({ exerciseId, onChange = () => {} } = {}) {
   const errorBox = $('#history-error')
   const sets = []
   let more = false
   let last // id of the last set loaded, where the next page starts
+  let loading // so that asking twice at once gets one page, not the same one twice
 
-  async function load() {
+  const load = () => (loading ??= loadPage().finally(() => { loading = undefined }))
+
+  async function loadPage() {
     const query = new URLSearchParams()
     if (exerciseId) query.set('exercise_id', exerciseId)
     if (last) query.set('before', last)
@@ -59,24 +78,13 @@ export function createHistory({ exerciseId, onChange = () => {} } = {}) {
       if (date !== day) {
         day = date
         list = el('ul')
-        const title = day === today() ? 'Today'
-          : asDate(day).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })
-        history.append(el('h2', {}, title), list)
+        history.append(el('h2', {}, dayTitle(day)), list)
       }
-      list.append(row(set))
+      list.append(setRow(set, { named: !exerciseId }))
     }
     if (!sets.length) history.append(el('p', {}, 'No sets logged yet.'))
     $('#older').hidden = !more
-    onChange(sets)
-  }
-
-  function row(set) {
-    const time = hasTime(set) ? formatTime(set.performed_at, { hour: 'numeric', minute: '2-digit' }) : ''
-    const when = [time, by([set.logged_by])].filter(Boolean).join(' ')
-    const label = exerciseId ? [when]
-      : [el('a', { href: exercisePath(set.exercise, set.exercise_public_id) }, set.exercise), el('small', {}, when)]
-    return el('li', {}, el('span', { className: 'name' }, ...label, ...(set.note ? [el('span', { className: 'set-note' }, set.note)] : [])),
-      el('span', { className: 'value' }, describe(set)))
+    onChange(sets, more)
   }
 
   $('#older').addEventListener('click', (event) => attempt(event.currentTarget, errorBox, load))

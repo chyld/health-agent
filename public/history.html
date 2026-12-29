@@ -30,18 +30,28 @@
   <main>
     <h1>History</h1>
     <div class="switch" role="group" aria-label="What to show">
+      <a href="#all">All</a>
       <a href="#sets">Sets</a>
       <a href="#activity">Activity</a>
       <a href="#daily">Daily</a>
       <a href="#notes">Notes</a>
     </div>
 
-    <div id="sets-view" hidden>
+    <div id="week-view" hidden>
       <section id="week" aria-label="Last 7 days" hidden>
         <p id="week-total"></p>
         <ol id="week-days"></ol>
       </section>
+    </div>
 
+    <div id="all-view" hidden>
+      <p class="error" id="all-error" role="alert"></p>
+      <p id="no-entries" hidden>Nothing logged yet.</p>
+      <div id="all"></div>
+      <button id="all-older" hidden>Show older</button>
+    </div>
+
+    <div id="sets-view" hidden>
       <section aria-label="History">
         <p class="error" id="history-error" role="alert"></p>
         <div id="history"></div>

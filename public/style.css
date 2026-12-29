@@ -239,7 +239,8 @@ details[open] > summary::before { rotate: 45deg; }
 .switch { display: flex; gap: .25rem; padding: .25rem; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
 .switch a { flex: 1; padding: .5rem; border-radius: 8px; text-align: center; text-decoration: none; font-weight: 600; color: var(--muted); }
 .switch a[aria-current] { color: var(--accent); background: color-mix(in srgb, var(--accent) 13%, transparent); }
-#sets-view { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.75rem; }
+#week-view:has(> [hidden]) { display: none; } /* or its gap would show */
+#all .value { max-width: 65%; } /* so a day's calories wrap on a phone, and not its name */
 
 #notes { display: grid; gap: .6rem; }
 #notes li { display: block; padding: .8rem 1rem; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
@@ -253,14 +254,15 @@ li .name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 li .name a { color: var(--text); font-weight: 600; text-decoration: none; }
 li .name a:hover { color: var(--accent); }
 li small { display: block; color: var(--muted); }
+li .value small { font-size: .8rem; font-weight: 500; letter-spacing: 0; }
 li .value { font-variant-numeric: tabular-nums; font-size: 1.1rem; font-weight: 800; letter-spacing: -.01em; text-align: right; }
 li button { font-size: .875rem; min-height: 2.5rem; padding: 0 .7rem; }
-#history ul, #activity ul { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
-#history li, #activity li { padding: .6rem 1rem; }
-#history li:last-child, #activity li:last-child { border-bottom: 0; }
-#history h2:first-child, #activity h2:first-child { margin-top: 0; }
-#history > p, #no-days, #no-notes, #no-activity, #empty { margin: 0; padding: 1.5rem; text-align: center; color: var(--muted); border: 1.5px dashed var(--line); border-radius: var(--radius); }
-#older { width: 100%; margin-top: 1rem; }
+#history ul, #activity ul, #all ul { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+#history li, #activity li, #all li { padding: .6rem 1rem; }
+#history li:last-child, #activity li:last-child, #all li:last-child { border-bottom: 0; }
+#history h2:first-child, #activity h2:first-child, #all h2:first-child { margin-top: 0; }
+#history > p, #no-days, #no-notes, #no-activity, #no-entries, #empty { margin: 0; padding: 1.5rem; text-align: center; color: var(--muted); border: 1.5px dashed var(--line); border-radius: var(--radius); }
+#older, #all-older { width: 100%; margin-top: 1rem; }
 
 /* A set's note, in the form and in the history */
 #set-note textarea { display: block; margin-top: .6rem; }
