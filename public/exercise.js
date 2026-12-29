@@ -16,6 +16,7 @@ function showDetails() {
   $('#description').textContent = exercise.description
   $('#media').replaceChildren(...exercise.media.map((m, i) => mediaElement(exercise, m, i)))
   $('#log').href = `/?exercise=${exercise.public_id}`
+  $('#analytics').href = `/analytics?exercise=${exercise.public_id}`
   $('#log').hidden = Boolean(exercise.hidden_at)
   $('#hide').textContent = exercise.hidden_at ? 'Show' : 'Hide'
   $('#editor').hidden = true

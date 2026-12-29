@@ -74,6 +74,8 @@ function renderPicker() {
   }
 }
 
+const analyticsPath = (exercise) => `/analytics?exercise=${exercise.public_id}`
+
 /** Highlights the exercise in the form, if it's in today's plan. */
 function markChosen() {
   for (const button of document.querySelectorAll('#today-list button')) button.ariaCurrent = button.dataset.id === exerciseSelect.value ? 'true' : null
@@ -82,6 +84,10 @@ function markChosen() {
 function renderFields() {
   markChosen()
   const exercise = exercises.find((e) => e.id === Number(exerciseSelect.value))
+  if (exercise) {
+    $('#analytics').href = analyticsPath(exercise)
+    $('#analytics').textContent = `${exercise.name} analytics`
+  }
   $('#set-fields').replaceChildren(...(exercise ? kinds[exercise.kind].fields : []).map((name) => {
     const { label, ...props } = inputs[name]
     const input = el('input', { name, type: 'number', min: 0, ...props })
@@ -181,7 +187,9 @@ function renderPlan() {
         setForm.scrollIntoView({ block: 'nearest' })
         $('#set-fields input').focus()
       })
-      return el('li', {}, button)
+      const analytics = el('a', { className: 'button analytics-link', href: analyticsPath(exercise), title: `${exercise.name} analytics`, ariaLabel: `${exercise.name} analytics` },
+        el('span', {}, 'Analytics'))
+      return el('li', {}, button, analytics)
     }))]), ...(todaysActivities.every(isDone) ? [] : [
     el('h3', {}, el('span', { className: 'name' }, 'Activities'), el('small', {}, progress(todaysActivities, isDone))),
     el('ul', {}, ...todaysActivities.filter((activity) => !isDone(activity)).map(activityRow))]))

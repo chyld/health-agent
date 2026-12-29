@@ -4,7 +4,7 @@
 import { $, api, asDate, attempt, dateOf, el, exercisePath, formatTime, today } from './common.js'
 import { session } from './topbar.js'
 
-function formatDuration(total) {
+export function formatDuration(total) {
   const h = Math.floor(total / 3600)
   const m = Math.floor(total / 60) % 60
   const s = String(total % 60).padStart(2, '0')

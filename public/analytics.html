@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Analytics</title>
+  <link rel="icon" href="/icon.svg">
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/analytics.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/"><img src="/icon.svg" alt="">Thrive</a>
+    <nav aria-label="Pages">
+      <a class="nav-log" href="/">Log</a>
+      <a class="nav-daily" href="/daily">Daily</a>
+      <a class="nav-notes" href="/notes">Notes</a>
+      <a class="nav-plans" href="/plans">Plans</a>
+      <a class="nav-calendar" href="/calendar">Calendar</a>
+      <a class="nav-history" href="/history">History</a>
+      <a class="nav-analytics" href="/analytics" aria-current="page">Analytics</a>
+      <a class="nav-exercises" href="/exercises">Exercises</a>
+      <a class="nav-activities" href="/activities">Activities</a>
+      <a class="nav-tags" href="/tags">Tags</a>
+    </nav>
+    <a id="username" href="/profile"></a>
+    <button id="logout">Log out</button>
+    <span class="error" id="logout-error" role="alert"></span>
+  </header>
+
+  <main>
+    <h1>Analytics</h1>
+    <div class="switch" role="group" aria-label="What to show">
+      <a href="#sets">Sets</a>
+      <a href="#activities">Activities</a>
+      <a href="#daily">Daily</a>
+    </div>
+
+    <div class="analytics" id="sets-view" hidden>
+      <label id="exercise-label" hidden>Exercise <select id="exercise" autocomplete="off"><option value="">All exercises</option></select></label>
+      <p class="error" id="sets-error" role="alert"></p>
+      <div class="analytics" id="sets"></div>
+    </div>
+
+    <div class="analytics" id="activities-view" hidden>
+      <p class="error" id="activities-error" role="alert"></p>
+      <div class="analytics" id="activities"></div>
+    </div>
+
+    <div class="analytics" id="daily-view" hidden>
+      <p class="error" id="daily-error" role="alert"></p>
+      <div class="analytics" id="daily"></div>
+    </div>
+  </main>
+</body>
+</html>

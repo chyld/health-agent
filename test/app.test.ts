@@ -457,7 +457,7 @@ test('media: upload, stream, list, and keep private', async () => {
 
 test('pages are served', async () => {
   const { app } = await setup()
-  for (const url of ['/', '/daily', '/profile', '/tags', '/calendar', '/history', '/notes', '/plans', '/activities', '/exercises', '/exercises/new', '/exercises/squat-k7m2x9qf4t']) {
+  for (const url of ['/', '/daily', '/profile', '/tags', '/calendar', '/history', '/analytics', '/notes', '/plans', '/activities', '/exercises', '/exercises/new', '/exercises/squat-k7m2x9qf4t']) {
     const res = await app.inject(url)
     assert.equal(res.statusCode, 200, url)
     assert.match(res.headers['content-type'] as string, /text\/html/)
