@@ -77,7 +77,7 @@ function renderWeek(sets) {
   $('#week-total').replaceChildren(el('strong', {}, String(total)),
     ` ${total === 1 ? 'set' : 'sets'} on ${active} of the last 7 days`)
   $('#week-days').replaceChildren(...days.map(({ date, count }) => {
-    const bar = el('span', { className: 'bar' })
+    const bar = el('span', { className: 'day-bar' })
     bar.style.setProperty('--size', count / most || 0)
     const label = `${date.toLocaleDateString(undefined, { weekday: 'long' })}: ${count} ${count === 1 ? 'set' : 'sets'}`
     return el('li', { title: label }, bar,

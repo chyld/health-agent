@@ -231,8 +231,8 @@ details[open] > summary::before { rotate: 45deg; }
 #week-total strong { display: block; color: var(--text); font-size: 2.75rem; line-height: 1; font-weight: 900; font-style: italic; letter-spacing: -.04em; }
 #week-days { flex: 1; max-width: 18rem; display: grid; grid-template-columns: repeat(7, 1fr); gap: .4rem; margin: 0; padding: 0; }
 #week-days li { position: relative; display: grid; justify-items: center; gap: .3rem; padding: 0; border: 0; font-size: .75rem; color: var(--muted); }
-#week-days .bar { display: flex; align-items: end; width: 100%; height: 4rem; border-radius: 6px; background: color-mix(in srgb, var(--line) 55%, transparent); overflow: hidden; }
-#week-days .bar::after { content: ''; width: 100%; height: calc(var(--size) * 100%); border-radius: 6px; background: linear-gradient(var(--accent), var(--accent-2)); transition: height .4s; }
+#week-days .day-bar { display: flex; align-items: end; width: 100%; height: 4rem; border-radius: 6px; background: color-mix(in srgb, var(--line) 55%, transparent); overflow: hidden; }
+#week-days .day-bar::after { content: ''; width: 100%; height: calc(var(--size) * 100%); border-radius: 6px; background: linear-gradient(var(--accent), var(--accent-2)); transition: height .4s; }
 #week-days li:last-child { color: var(--text); font-weight: 800; }
 
 /* History page */
