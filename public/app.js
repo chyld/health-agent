@@ -190,11 +190,19 @@ function renderPlan() {
   const all = [...new Set(todays.flatMap((group) => group.exercises))]
   const finished = [...all.map(setCount), ...todaysActivities.map(isDone)]
   $('#today-count').textContent = !finished.length ? 'Rest day' : finished.every(Boolean) ? 'All done!' : progress(finished, Boolean)
+  showProgress(finished.filter(Boolean).length, finished.length)
   // Only today's plan can be worked on, so it's out of the way while logging for another day.
   const otherDay = dateInput.value && dateInput.value !== today()
   const hasPlan = planned.length > 0 || activities.some(({ days }) => days.length)
   $('#today').hidden = otherDay || !hasPlan
   $('#no-plan').hidden = otherDay || hasPlan || !exercises.some((e) => !e.hidden_at)
+}
+
+/** A block for each exercise and activity, filled in from the left. Blocks are kept when the plan is drawn again, so that they fade in. */
+function showProgress(done, total) {
+  const bar = $('#today-progress')
+  if (bar.children.length !== total) bar.replaceChildren(...Array.from({ length: total }, () => el('span')))
+  for (const [i, block] of [...bar.children].entries()) block.classList.toggle('done', i < done)
 }
 
 const presses = new Map() // how far along each Done button is, by day and activity
