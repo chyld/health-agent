@@ -373,6 +373,9 @@ button.tag[aria-pressed=true] { background: var(--c); color: light-dark(#fff, #1
 #days-grid .today .date { border-radius: 99px; background: var(--accent); color: var(--on-accent); }
 .dots { display: flex; flex-wrap: wrap; gap: .25rem; margin-top: .25rem; }
 .dot { flex: none; width: .7rem; height: .7rem; border-radius: 50%; background: var(--dot, var(--muted)); }
+.set-dot { --dot: var(--plate-red); }
+.activity-dot { --dot: var(--plate-blue); }
+.daily-dot { --dot: #8a3fd0; }
 #days-grid .star { position: absolute; top: .4rem; right: .5rem; }
 .star { color: light-dark(#c98a00, var(--plate-yellow)); font-size: 1.15rem; line-height: 1.6rem; text-decoration: none; }
 .legend { display: flex; flex-wrap: wrap; gap: .4rem 1.1rem; }
